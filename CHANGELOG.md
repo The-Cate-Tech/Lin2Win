@@ -18,6 +18,9 @@ Easier to install on every distro, and a tighter release process. No change to h
   permissions, release builds tested on pull requests, issue forms, and SECURITY.md with
   private vulnerability reporting.
 - Release notes now open with a "which download is for me" table.
+- **Still not tested on real hardware.** No real USB has been flashed or booted with Lin2Win
+  yet; every test so far uses pretend drives. The first real Windows 11 stick is planned next.
+  Try it on a stick you don't need, and please report what happens.
 
 ## 0.1.0 (2026-12-17)
 
