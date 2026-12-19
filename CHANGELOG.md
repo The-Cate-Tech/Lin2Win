@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.1 (2026-12-18)
+
+Easier to install on every distro, and a tighter release process. No change to how USBs are made.
+
+- New downloads: an .rpm (Rocky, RHEL, Alma, Fedora, openSUSE), a .deb (Debian, Ubuntu, Mint,
+  Pop!_OS) and an AUR PKGBUILD (lin2win-bin). Like the AppImage, they carry their own Python, Qt
+  and wimlib, so nothing is needed from EPEL or extra repositories.
+- One-line installer, `scripts/install.sh`: picks the right download, checks it against
+  `SHA256SUMS`, installs it. A no-root home-folder install with `--user`, and `--uninstall`.
+- Every download is now installed and used on Rocky 10, Fedora, openSUSE Tumbleweed, Debian 12
+  and 13, Ubuntu 24.04 and Arch before a release is published.
+- The Flatpak moved to the Freedesktop 25.08 runtime (24.08 reached end of life).
+- When no polkit agent is running (a bare Hyprland, Sway or i3), Lin2Win now says so and names
+  agents to start, instead of a bare "not authorized". A cancelled password prompt says so too.
+- GitHub: actions pinned to commits and kept current by Dependabot, read-only workflow
+  permissions, release builds tested on pull requests, issue forms, and SECURITY.md with
+  private vulnerability reporting.
+- Release notes now open with a "which download is for me" table.
+
 ## 0.1.0 (2026-12-17)
 
 First version.

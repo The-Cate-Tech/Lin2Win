@@ -51,3 +51,13 @@ def test_udisks_objects_are_read(monkeypatch):
     assert k.mounts == ["/run/media/u/OLDSTUFF"]
     n = ds["/dev/nvme9n1"]
     assert not n.offered and "running system" in n.hidden_reason
+
+
+def test_polkit_errors_are_explained():
+    class E(Exception):
+        def __init__(self, name, msg):
+            self.name, self.data = name, (msg,)
+    m = str(udisks._friendly(E("org.freedesktop.UDisks2.Error.NotAuthorizedCanObtain", "x")))
+    assert "polkit agent" in m and "hyprpolkitagent" in m
+    assert "cancelled" in str(udisks._friendly(E("org.freedesktop.UDisks2.Error.NotAuthorizedDismissed", "x")))
+    assert "wrong" in str(udisks._friendly(E("org.freedesktop.UDisks2.Error.NotAuthorized", "x")))

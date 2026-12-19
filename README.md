@@ -73,44 +73,66 @@ of Windows 10 media is not supported.
 
 ## Install
 
-Three ways, from the [releases page](https://github.com/The-Cate-Tech/Lin2Win/releases). Every
-release lists a `SHA256SUMS` to check downloads against. All three need **udisks2**, which
-every desktop install already has (`sudo pacman -S udisks2` on a minimal Arch).
-
-### AppImage (easiest)
-
-One file, with its own Python, Qt and wimlib. Nothing else is installed. 64-bit Intel/AMD
-Linux with glibc 2.34 or newer: Rocky/RHEL 9+, Fedora 35+, Debian 12+, Ubuntu 22.04+, Arch.
+### One line, any distro
 
 ```
-mkdir -p ~/Applications && cd ~/Applications && curl -fLO https://github.com/The-Cate-Tech/Lin2Win/releases/latest/download/Lin2Win-x86_64.AppImage && chmod +x Lin2Win-x86_64.AppImage && ./Lin2Win-x86_64.AppImage
+curl -fsSL https://raw.githubusercontent.com/The-Cate-Tech/Lin2Win/main/scripts/install.sh | bash
 ```
 
-### Flatpak
+It picks the right download for your system, checks it against the release's `SHA256SUMS`, and
+installs it: the .rpm with dnf or zypper, the .deb with apt (sudo asks for your password), or,
+anywhere else, the portable build into your home folder with a menu entry and no root at all.
+Add `-s -- --user` after `bash` to always use the home-folder install, and run it with
+`--uninstall` to remove that again. If you'd rather read it first, it's
+[scripts/install.sh](scripts/install.sh), about a hundred lines.
 
-Download `Lin2Win-VERSION.flatpak` from the release, then:
+### Or pick a download yourself
 
-```
-flatpak install --user Lin2Win-*.flatpak
-```
-```
-flatpak run io.github.the_cate_tech.Lin2Win
-```
+From the [releases page](https://github.com/The-Cate-Tech/Lin2Win/releases/latest). Every one
+carries its own Python, Qt and wimlib, so nothing is needed from EPEL, RPM Fusion or any extra
+repository, and they all behave the same.
 
-It needs the Freedesktop runtime from Flathub (`flatpak remote-add --if-not-exists --user
-flathub https://dl.flathub.org/repo/flathub.flatpakrepo` once). It carries wimlib. It may read
-your home folder (to open ISOs) and the folders where USB drives are mounted, and talk to
-udisks2 on the system bus. Nothing else.
+| Your system | Download | Install |
+|---|---|---|
+| Rocky, RHEL, Alma, Fedora | `lin2win-VERSION-1.x86_64.rpm` | `sudo dnf install ./lin2win-*.rpm` |
+| openSUSE | the same .rpm | `sudo zypper install --allow-unsigned-rpm ./lin2win-*.rpm` |
+| Debian, Ubuntu, Mint, Pop!_OS | `lin2win_VERSION_amd64.deb` | `sudo apt install ./lin2win_*.deb` |
+| Arch, Manjaro, EndeavourOS | `PKGBUILD` (lin2win-bin) | `makepkg -si` in the folder you saved it to |
+| Any distro, nothing installed | `Lin2Win-VERSION-x86_64.AppImage` | `chmod +x` it and run it |
+| Any distro, sandboxed | `Lin2Win-VERSION.flatpak` | `flatpak install --user ./Lin2Win-*.flatpak` |
+| No FUSE, or a technician's USB toolkit | `lin2win-VERSION-x86_64.tar.gz` | unpack anywhere, run `lin2win/lin2win` |
 
-### Tarball
+Every build is installed and used on Rocky Linux 10, Fedora, openSUSE Tumbleweed, Debian 12 and
+13, Ubuntu 24.04 and Arch before a release is published (decision D16).
 
-`lin2win-VERSION-x86_64.tar.gz` is the AppImage's contents as a folder, for systems without
-FUSE: unpack it anywhere and run `./lin2win/lin2win`. `lin2win-VERSION.tar.gz` is the source.
+**What they all need:**
+
+- **64-bit Intel/AMD with glibc 2.34 or newer:** Rocky/RHEL 9+, Fedora 35+, Debian 12+,
+  Ubuntu 22.04+, openSUSE Tumbleweed and Leap 16, Arch. (openSUSE Leap 15 is too old.)
+- **udisks2.** Every desktop install has it. The .rpm and .deb pull it in; on a minimal Arch,
+  `sudo pacman -S udisks2`.
+- **A polkit agent**, which shows the password prompt. GNOME, KDE Plasma, Cinnamon, XFCE and
+  MATE start one by themselves. On a bare window manager (Hyprland, Sway, i3) start one, such as
+  `hyprpolkitagent`, `polkit-gnome` or `lxqt-policykit`. Lin2Win tells you if none is running.
+
+**AppImage notes:** it carries the static AppImage runtime, so it doesn't need the old `libfuse2`.
+If FUSE isn't available at all (some containers and locked-down machines), run it with
+`--appimage-extract-and-run`, or use the tarball.
+
+**Flatpak notes:** the first install also fetches the Freedesktop 25.08 runtime from Flathub (the
+bundle knows where; add Flathub with `flatpak remote-add --if-not-exists --user flathub
+https://dl.flathub.org/repo/flathub.flatpakrepo` if your system doesn't have it). The sandbox may
+read your home folder (to open ISOs), use the folders where USB drives are mounted, and talk to
+udisks2. Nothing else.
+
+Remove it the same way it came: `sudo dnf remove lin2win`, `sudo apt remove lin2win`,
+`sudo pacman -R lin2win-bin`, `flatpak uninstall io.github.the_cate_tech.Lin2Win`, or
+`install.sh --uninstall`.
 
 ### From source
 
-Python 3.11 or newer, and wimlib for Windows ISOs whose `install.wim` is over 4 GiB (most
-current Windows 11 ISOs).
+For working on Lin2Win itself. Python 3.11 or newer, and wimlib for Windows ISOs whose
+`install.wim` is over 4 GiB (most current Windows 11 ISOs).
 
 Rocky Linux, RHEL:
 
@@ -149,8 +171,8 @@ This makes a private environment in `~/.local/share/lin2win`, puts `lin2win` in
 `~/.local/bin`, and adds an app-grid launcher with its icon. No root. Remove it with
 `bash scripts/uninstall.sh`.
 
-**RHEL and Rocky 10 have no wimlib package.** The AppImage, Flatpak and tarball carry it. For a
-source install, this makes a small Distrobox container from Fedora's signed `wimlib-utils`
+**RHEL and Rocky 10 have no wimlib package**, EPEL included. Every download above carries it. For
+a source install, this makes a small Distrobox container from Fedora's signed `wimlib-utils`
 package, which Lin2Win finds and uses by itself (decision D4):
 
 ```
@@ -212,12 +234,16 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
 
 ## What is tested
 
-- 36 automated tests: image detection (Windows UDF, hybrid, GPT disk images, plain ISOs that
+- 43 automated tests: image detection (Windows UDF, hybrid, GPT disk images, plain ISOs that
   must be refused, a stray boot signature), WIM edition parsing, the FAT32 split rule, writing
   through the test backend (every file compared, split parts joined back and compared, a
   swapped drive left untouched, too-small and system drives refused, corrupted read-back caught
-  on both paths, Cancel), udisks object parsing, the command line, the window and the confirm
-  dialog, licences and headers, and the scope tests above.
+  on both paths, Cancel), udisks object parsing and polkit errors, the command line, the window
+  and the confirm dialog, licences and headers, the release machinery (actions pinned, every
+  distro family covered, the installer asking only for files a release publishes), and the
+  scope tests above.
+- Every release build is installed on seven distro setups and used there: version, bundled
+  wimlib, sample Windows and Linux USBs on a pretend drive, and the window (D16).
 - **Not yet tested on real hardware.** The udisks2 backend is written against udisks2's
   documented D-Bus API and its parsing is tested with recorded-style data, but no real USB has
   been written with 0.1.0 yet. Try it on a stick you don't need first, and please report what
@@ -229,7 +255,7 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
 - [docs/LICENSING.md](docs/LICENSING.md): the licence and everything Lin2Win stands on
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's next
 - [THIRD-PARTY.md](THIRD-PARTY.md), [TRADEMARKS.md](TRADEMARKS.md), [CONTRIBUTING.md](CONTRIBUTING.md),
-  [CHANGELOG.md](CHANGELOG.md)
+  [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
 
 ## Licence
 

@@ -1,0 +1,18 @@
+Package: lin2win
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Dennis Godowsky <328848235+The-Cate-Tech@users.noreply.github.com>
+Depends: udisks2, libegl1, libgl1, libfontconfig1, libfreetype6, libglib2.0-0t64 | libglib2.0-0, libxkbcommon0, libdbus-1-3
+Recommends: libxkbcommon-x11-0, libxcb-cursor0, libwayland-client0, libwayland-cursor0, libx11-xcb1, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0
+Section: utils
+Priority: optional
+Homepage: https://github.com/The-Cate-Tech/Lin2Win
+Installed-Size: @SIZE@
+Description: Make Windows and Linux install USBs, without changing the image
+ Lin2Win turns a Windows ISO from Microsoft into a bootable UEFI install USB on
+ Linux, and writes Linux live ISOs too. Windows files are copied onto FAT32
+ unchanged; an install.wim over 4 GiB is split into .swm parts, the method
+ Microsoft documents. Nothing is bypassed or added. Every USB is read back and
+ checked. Only USB drives are offered, and Lin2Win never runs as root.
+ .
+ Self-contained: its own Python, Qt and wimlib live under /opt/lin2win.

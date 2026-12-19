@@ -37,6 +37,19 @@ What goes into the AppImage, tarball and Flatpak is pinned in
 version and its hash together everywhere it appears, build, and read the notices the build
 writes before tagging.
 
+GitHub Actions are pinned to full commit hashes with the version in a comment (decision D15).
+Dependabot opens a pull request when one has a new release; check its release notes before
+merging. A pull request that touches packaging runs the whole release build and the distro
+installs, without publishing.
+
+### Releasing
+
+1. Change `__version__` in `lin2win/__init__.py`, add the version to the top of CHANGELOG.md and
+   to `data/io.github.the_cate_tech.Lin2Win.metainfo.xml`.
+2. Merge to `main`.
+3. Tag it and push the tag: `git tag -a v0.1.1 -m "Lin2Win 0.1.1"` then `git push origin v0.1.1`.
+   The release workflow refuses a tag that doesn't match `__version__` or has no CHANGELOG entry.
+
 ## Code that erases drives needs extra care
 
 - Every destructive step goes through `core.writer`, after `_guard()` has checked the drive

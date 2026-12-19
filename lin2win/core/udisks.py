@@ -51,9 +51,17 @@ def _friendly(err) -> Lin2WinError:
     name = getattr(err, "name", "") or ""
     data = getattr(err, "data", ())
     detail = _s(data[0]) if data else str(err)
+    if "NotAuthorizedCanObtain" in name or "authentication agent" in detail.lower():
+        return Lin2WinError(
+            "No password prompt could be shown: no polkit agent is running. GNOME, KDE Plasma, "
+            "Cinnamon, XFCE and MATE start one by themselves. On a bare window manager (Hyprland, "
+            "Sway, i3) start one first: hyprpolkitagent, polkit-gnome or lxqt-policykit. Nothing "
+            "was changed.")
+    if "NotAuthorizedDismissed" in name:
+        return Lin2WinError("The password prompt was cancelled. Nothing was changed by that step.")
     if "NotAuthorized" in name:
-        return Lin2WinError("Permission was refused: the password prompt was cancelled or the "
-                            "password was wrong. Nothing was changed by that step.")
+        return Lin2WinError("Permission was refused: the password was wrong, or this account "
+                            "isn't allowed to manage drives. Nothing was changed by that step.")
     if "DeviceBusy" in name or "busy" in detail.lower():
         return Lin2WinError("The drive is busy. Close any window or terminal that has files open "
                             f"on it, then try again. ({detail})")

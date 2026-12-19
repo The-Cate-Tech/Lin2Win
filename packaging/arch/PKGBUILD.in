@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+# Maintainer: Dennis Godowsky <328848235+The-Cate-Tech@users.noreply.github.com>
+#
+# lin2win-bin for the AUR (decision D14): the release's portable tarball, installed under
+# /opt/lin2win. Each release attaches this file with the version and checksum filled in.
+pkgname=lin2win-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Make Windows and Linux install USBs, without changing the image"
+arch=('x86_64')
+url="https://github.com/The-Cate-Tech/Lin2Win"
+license=('GPL-3.0-or-later' 'LGPL-3.0-only' 'MIT' 'PSF-2.0')
+depends=('udisks2' 'libglvnd' 'fontconfig' 'freetype2' 'glib2' 'libxkbcommon' 'dbus')
+optdepends=('libxkbcommon-x11: X11 sessions'
+            'xcb-util-cursor: X11 sessions'
+            'wayland: Wayland sessions'
+            'polkit-gnome: a password prompt on window managers without one')
+provides=('lin2win')
+conflicts=('lin2win')
+options=('!strip' '!debug')
+source=("https://github.com/The-Cate-Tech/Lin2Win/releases/download/v${pkgver}/lin2win-${pkgver}-x86_64.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+    install -d "$pkgdir/opt" "$pkgdir/usr/bin"
+    cp -a lin2win "$pkgdir/opt/lin2win"
+    ln -s /opt/lin2win/lin2win "$pkgdir/usr/bin/lin2win"
+    sed 's|^Exec=.*|Exec=lin2win|' lin2win/lin2win.desktop |
+        install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/lin2win.desktop"
+    install -Dm644 lin2win/lin2win.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/lin2win.png"
+    install -Dm644 lin2win/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
