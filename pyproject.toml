@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "packaging"]
+dev = ["pytest>=8", "packaging", "pyyaml"]
 
 [project.scripts]
 lin2win = "lin2win.__main__:main"

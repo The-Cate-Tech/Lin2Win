@@ -9,7 +9,7 @@
 # wimlib by git tag and commit.
 app-id: io.github.the_cate_tech.Lin2Win
 runtime: org.freedesktop.Platform
-runtime-version: "24.08"
+runtime-version: "25.08"
 sdk: org.freedesktop.Sdk
 command: lin2win
 finish-args:

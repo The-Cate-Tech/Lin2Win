@@ -135,13 +135,18 @@ DECIDED. Same as Phosphor and Phosphor Burn. See [LICENSING.md](LICENSING.md). T
 allowlist in `tests/test_licences.py` is tighter than Burn's: LGPL-2.1-only is not on it, because
 nothing here needs it.
 
-## D12. Three downloads: AppImage, Flatpak, tarball
+## D12. Every download built on GitHub from the tag, with pinned inputs
 
-DECIDED. All three are built on GitHub's machines from a tagged commit
-(`.github/workflows/release.yml`), with every input pinned by version and hash, as Phosphor
-Burn's AppImage is (its D23). The AppImage and tarball are the same files in two wrappers; the
-Flatpak uses the Freedesktop 24.08 runtime with the same pinned PySide6 wheels. A Flathub
+DECIDED (0.1.0; extended in 0.1.1 by D14). All downloads are built on GitHub's machines from a
+tagged commit (`.github/workflows/release.yml`), with every input pinned by version and hash, as
+Phosphor Burn's AppImage is (its D23). The AppImage, the tarball, the .rpm and the .deb carry
+the same files; the Flatpak uses the Freedesktop runtime with the same pinned PySide6 wheels.
+The tag must match `__version__` and have a CHANGELOG entry, or nothing is published. A Flathub
 submission is DEFERRED until real hardware has been tested.
+
+0.1.1: the Flatpak moved from Freedesktop 24.08, which reached end of life (flatpak warned at
+0.1.0's install), to 25.08. The Flatpak test now fails if the runtime is reported end-of-life,
+so the next one is caught at build time rather than by users.
 
 ## D13. Core, CLI and window are separate
 
@@ -149,3 +154,43 @@ DECIDED. `lin2win.core` does all the work and knows nothing about Qt. `cli.py` a
 thin. `write` on the command line needs `--yes-erase-this-drive`; the window needs the confirm
 dialog's tick. A script can inspect and plan freely; only a person's explicit go-ahead erases a
 drive.
+
+## D14. Native packages that carry everything, and a one-line installer
+
+DECIDED (0.1.1). The .rpm and .deb hold the same self-contained build as the portable tarball,
+under `/opt/lin2win`, with `/usr/bin/lin2win`, a menu entry and icons. They depend only on
+udisks2 and the graphics libraries every desktop has (declared by library name in the .rpm, so
+one .rpm serves Rocky, RHEL, Alma, Fedora and openSUSE). Arch gets a `lin2win-bin` PKGBUILD for
+the AUR, generated per release with the tarball's checksum filled in.
+
+Why not packages built against each distro's own Python and Qt: RHEL and Rocky 10 have neither
+PySide6 nor wimlib in any repository, Debian 12's PySide6 is older than Lin2Win targets, and one
+build that behaves identically everywhere is easier to support than five. The cost is size
+(about 80 MB) and that Qt security fixes come with Lin2Win releases rather than distro updates.
+
+`scripts/install.sh` picks the right one: the .rpm where there's dnf or zypper, the .deb where
+there's apt, and otherwise the tarball into `~/.local/opt/lin2win` with no root. It downloads
+the release's `SHA256SUMS` and checks each file against it before installing anything. Releases
+carry versionless copies (`lin2win-x86_64.rpm`, `lin2win_amd64.deb`, `lin2win-x86_64.tar.gz`,
+`Lin2Win-x86_64.AppImage`) so `/releases/latest/download/` always gives the newest.
+
+The packages are not signed yet (planned with a hardware-token release key, as for Pt), so
+zypper needs `--allow-unsigned-rpm`. The checksums are the check until then.
+
+## D15. Actions pinned to commits, permissions read-only by default
+
+DECIDED (0.1.1). Every action in `.github/workflows/` is pinned to a full commit hash with its
+version in a comment, so a moved or compromised tag can't change what runs. Dependabot proposes
+updates weekly. Every workflow starts with `contents: read`; only the publish job gets
+`contents: write`, and only for tags. `tests/test_packaging.py` fails on an unpinned action or a
+workflow without read-only defaults.
+
+## D16. Every download is installed and used on real distros before release
+
+DECIDED (0.1.1). Before anything is published, the release workflow installs each download in a
+clean container the way a person would: the .rpm on Rocky Linux 10, Fedora and openSUSE
+Tumbleweed (dnf and zypper resolve its dependencies), the .deb on Debian 12, Debian 13 and Ubuntu
+24.04 (apt does), the tarball on Arch, and the extracted AppImage on Rocky. In each it checks the
+version, the bundled wimlib, writes the sample Windows and Linux images to a pretend drive, and
+opens the window offscreen. A pull request that touches packaging runs all of this without
+publishing. Not covered: booting the result, which needs real hardware (README, "What is tested").

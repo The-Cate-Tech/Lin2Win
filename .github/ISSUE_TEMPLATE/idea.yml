@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+name: An idea
+description: Something Lin2Win could do. Note what it will never do in the README's "What Lin2Win will not do".
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What and why
+      description: What would it do, and what problem does it solve for you?
+    validations:
+      required: true

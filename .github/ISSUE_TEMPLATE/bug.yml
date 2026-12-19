@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+name: Something went wrong
+description: A USB that didn't boot, an error, or anything that didn't do what it said
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Don't paste product keys, passwords or anything private.
+  - type: input
+    id: version
+    attributes:
+      label: Lin2Win version
+      description: "`lin2win --version`"
+      placeholder: lin2win 0.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you installed it
+      options: [".rpm", ".deb", "AUR (lin2win-bin)", "AppImage", "Flatpak", "portable tarball", "install.sh", "from source"]
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distro, version and desktop
+      placeholder: Rocky Linux 10.3, KDE Plasma (Wayland)
+    validations:
+      required: true
+  - type: input
+    id: image
+    attributes:
+      label: The image
+      description: File name, and what `lin2win info IMAGE` says it is
+      placeholder: Win11_25H2_English_x64.iso, Windows installer
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: The exact message helps most. For a USB that didn't boot, say which PC and whether Secure Boot was on.
+    validations:
+      required: true
+  - type: textarea
+    id: drives
+    attributes:
+      label: "`lin2win drives --json`"
+      description: Lists your drives' model, size and serial. Remove the serials if you prefer.
+      render: json
