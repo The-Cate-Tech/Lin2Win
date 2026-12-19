@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lin2win"
+dynamic = ["version"]
+description = "Make Windows (and Linux) install USBs on Linux, without changing the image"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Dennis Godowsky" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Installation/Setup",
+]
+dependencies = [
+    "PySide6-Essentials>=6.7",  # Qt Core, Gui, Widgets and Svg: all the app uses
+    "jeepney>=0.8",             # D-Bus to udisks2, with file-descriptor passing
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "packaging"]
+
+[project.scripts]
+lin2win = "lin2win.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "lin2win.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["lin2win*"]
+
+[tool.setuptools.package-data]
+lin2win = ["data/*.svg"]

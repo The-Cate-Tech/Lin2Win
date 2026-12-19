@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lin2Win
+GenericName=USB Installer Maker
+Comment=Make Windows and Linux install USBs, without changing the image
+Exec=lin2win
+Icon=lin2win
+Terminal=false
+Categories=System;Utility;
+Keywords=windows;iso;usb;bootable;installer;flash;
+StartupWMClass=lin2win

@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Lin2Win as a Flatpak (D12). Build from the source folder:
+#   flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build \
+#       packaging/flatpak/io.github.the_cate_tech.Lin2Win.yml
+#   flatpak build-bundle repo Lin2Win.flatpak io.github.the_cate_tech.Lin2Win
+# Every input is pinned: the wheels by SHA-256 (same pins as packaging/bundle-requirements.txt),
+# wimlib by git tag and commit.
+app-id: io.github.the_cate_tech.Lin2Win
+runtime: org.freedesktop.Platform
+runtime-version: "24.08"
+sdk: org.freedesktop.Sdk
+command: lin2win
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # udisks2 does the formatting, mounting and raw writes, asking polkit (D3)
+  - --system-talk-name=org.freedesktop.UDisks2
+  # to open ISOs, and to read and write the USB where udisks2 mounts it
+  - --filesystem=home:ro
+  - --filesystem=/run/media
+  - --filesystem=/media
+modules:
+  - name: wimlib
+    buildsystem: autotools
+    config-opts:
+      - --disable-shared
+      - --enable-static
+      - --without-ntfs-3g
+      - --without-fuse
+    post-install:
+      - install -Dm644 -t /app/share/doc/lin2win/licenses/wimlib COPYING*
+    cleanup:
+      - /include
+      - /lib
+      - /share/man
+    sources:
+      - type: git
+        url: https://github.com/ebiggers/wimlib.git
+        tag: v1.14.5
+        commit: cd5e231c348c255ae5088873b5a66ee0eb96fa07
+
+  - name: python-deps
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-index --no-build-isolation --find-links="file://${PWD}" --prefix=${FLATPAK_DEST} PySide6-Essentials shiboken6 jeepney
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/84/58/7ecca315073e1ef37bacc1d5afcf005cb91a9ca1c98224d17cfd7bb252f4/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+      - type: file
+        url: https://files.pythonhosted.org/packages/09/5d/9312919bf4b9697d55eab81345e7e549e0d45f0414452ef7624782f5721e/shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
+      - type: file
+        url: https://files.pythonhosted.org/packages/b2/a3/e137168c9c44d18eff0376253da9f1e9234d0239e0ee230d2fee6cea8e55/jeepney-0.9.0-py3-none-any.whl
+        sha256: 97e5714520c16fc0a45695e5365a2e11b81ea79bba796e26f9f1d178cb182683
+
+  - name: lin2win
+    buildsystem: simple
+    build-commands:
+      # Copied in rather than pip-installed: the runtime's setuptools is older than the
+      # pyproject.toml needs, and there is nothing to compile.
+      - SITE=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app","platbase":"/app"}))') && mkdir -p "$SITE" && cp -r lin2win "$SITE/"
+      - mkdir -p /app/bin && printf '#!/bin/sh\nexec python3 -m lin2win "$@"\n' > /app/bin/lin2win && chmod 755 /app/bin/lin2win
+      - install -Dm644 data/lin2win.svg /app/share/icons/hicolor/scalable/apps/io.github.the_cate_tech.Lin2Win.svg
+      - install -Dm644 data/lin2win-256.png /app/share/icons/hicolor/256x256/apps/io.github.the_cate_tech.Lin2Win.png
+      - sed -e 's/^Icon=.*/Icon=io.github.the_cate_tech.Lin2Win/' -e 's/^StartupWMClass=.*/StartupWMClass=lin2win/' data/lin2win.desktop | install -Dm644 /dev/stdin /app/share/applications/io.github.the_cate_tech.Lin2Win.desktop
+      - install -Dm644 data/io.github.the_cate_tech.Lin2Win.metainfo.xml /app/share/metainfo/io.github.the_cate_tech.Lin2Win.metainfo.xml
+      - install -Dm644 -t /app/share/doc/lin2win LICENSE THIRD-PARTY.md TRADEMARKS.md
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .venv
+          - dist
+          - build
+          - repo

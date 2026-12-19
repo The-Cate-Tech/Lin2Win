@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Dennis Godowsky -->
+<component type="desktop-application">
+  <id>io.github.the_cate_tech.Lin2Win</id>
+  <name>Lin2Win</name>
+  <summary>Make Windows and Linux install USBs, without changing the image</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.the_cate_tech">
+    <name>Dennis Godowsky (Cate-Tech)</name>
+  </developer>
+  <description>
+    <p>
+      Lin2Win turns a Windows ISO from Microsoft into a bootable UEFI install USB on Linux, and
+      writes Linux live ISOs too. Windows files are copied onto FAT32 unchanged; an install.wim
+      over 4 GiB is split into .swm parts, the method Microsoft documents. Nothing is bypassed or
+      added. Every USB is read back and checked.
+    </p>
+    <p>
+      Only USB drives are offered, never the running system's disks. Formatting and writing go
+      through udisks2 and polkit, so Lin2Win never runs as root. No telemetry, no network.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.the_cate_tech.Lin2Win.desktop</launchable>
+  <url type="homepage">https://github.com/The-Cate-Tech/Lin2Win</url>
+  <url type="bugtracker">https://github.com/The-Cate-Tech/Lin2Win/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/The-Cate-Tech/Lin2Win/main/docs/images/window.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-17"/>
+  </releases>
+</component>

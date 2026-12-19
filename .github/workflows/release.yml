@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Builds every download on GitHub's own machines whenever a version is tagged (v0.1.0, ...),
+# and publishes them as that version's Release (D12):
+#   Lin2Win-VERSION-x86_64.AppImage (+ .zsync)   the app in one file
+#   Lin2Win-x86_64.AppImage                      the same, without the version, so
+#                                                /releases/latest/download/Lin2Win-x86_64.AppImage
+#                                                is always the newest (the README links it)
+#   lin2win-VERSION-x86_64.tar.gz                the same files as a folder, for systems without FUSE
+#   Lin2Win-VERSION.flatpak                      a Flatpak bundle (Freedesktop 24.08 runtime)
+#   lin2win-VERSION.tar.gz                       the source
+#   Lin2Win-VERSION-sources.tar                  the source of everything inside the bundles
+#   SHA256SUMS                                   checksums of all of the above
+# The release notes are that version's CHANGELOG.md entry, then the downloads.
+# Only GitHub's own actions are used. Run by hand to rebuild a tag.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The version tag to build (for example v0.1.0)"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: The tag matches the version
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' lin2win/__init__.py)
+          [ "v$v" = "$TAG" ] || { echo "tag $TAG but __version__ is $v"; exit 1; }
+      - name: Build tools and Qt's system libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zsync zstd binutils autoconf automake libtool pkg-config \
+            build-essential libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 \
+            libdbus-1-3 libxcb-cursor0 >/dev/null
+      - name: The tests pass on the tagged source
+        run: |
+          python -m venv /tmp/t
+          /tmp/t/bin/pip install -q -e ".[dev]"
+          QT_QPA_PLATFORM=offscreen /tmp/t/bin/python -m pytest -q
+      - name: Build the AppImage, tarball and sources
+        env:
+          REQUIRE_XCB_CURSOR: "1"
+        run: scripts/build-appimage.sh dist
+      - name: "Try them: start, write a sample to a pretend drive"
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen
+          V="${TAG#v}"
+          app="dist/Lin2Win-$V-x86_64.AppImage"
+          chmod +x "$app"
+          "$app" --version
+          mkdir t && tar xzf "dist/lin2win-$V-x86_64.tar.gz" -C t
+          t/lin2win/lin2win --version
+          t/lin2win/usr/bin/wimlib-imagex --version | head -1
+          python3 -c "import sys; sys.path.insert(0, '.'); from lin2win.core import samples; from pathlib import Path; samples.make_all(Path('t/s'))"
+          "$app" write --test-mode t/s/sample-linux-live.iso --drive test-usb --yes-erase-this-drive
+          "$app" write --test-mode t/s/sample-windows-iso --drive test-usb --yes-erase-this-drive
+          rm -rf t
+      - name: Source tarball
+        run: git archive --format=tar.gz --prefix="lin2win-${TAG#v}/" -o "dist/lin2win-${TAG#v}.tar.gz" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: dist/
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder >/dev/null
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build the Flatpak
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build \
+            packaging/flatpak/io.github.the_cate_tech.Lin2Win.yml
+          mkdir -p dist
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "dist/Lin2Win-${TAG#v}.flatpak" io.github.the_cate_tech.Lin2Win
+      - name: "Try it: start, find the bundled wimlib"
+        run: |
+          flatpak install --user -y --noninteractive "dist/Lin2Win-${TAG#v}.flatpak"
+          flatpak run --command=sh io.github.the_cate_tech.Lin2Win -c \
+            'lin2win --version && wimlib-imagex --version | head -1 && python3 -c "from lin2win.core import wimlib; w = wimlib.find(); assert w and w.where == \"bundled\", w; print(\"bundled wimlib: ok\")"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/
+
+  publish:
+    needs: [appimage, flatpak]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write  # to create the Release and upload its files; nothing else
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Gather, name without the version, SHA256SUMS
+        run: |
+          V="${TAG#v}"
+          mkdir dist && cp dl/*/* dist/
+          cp "dist/Lin2Win-$V-x86_64.AppImage" dist/Lin2Win-x86_64.AppImage
+          ( cd dist && sha256sum * > SHA256SUMS )
+          ls -la dist && cat dist/SHA256SUMS
+      - name: Notes from CHANGELOG.md
+        run: |
+          V="${TAG#v}"
+          R="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no entry for $V"; exit 1; }
+          {
+            echo
+            echo "---"
+            echo
+            echo "## Download"
+            echo
+            echo "| File | What it is |"
+            echo "|---|---|"
+            echo "| [\`Lin2Win-$V-x86_64.AppImage\`]($R/Lin2Win-$V-x86_64.AppImage) | **Lin2Win** in one file. 64-bit Intel/AMD Linux (Rocky, RHEL, Fedora, Debian, Ubuntu, Arch…) |"
+            echo "| [\`Lin2Win-$V.flatpak\`]($R/Lin2Win-$V.flatpak) | Flatpak bundle: \`flatpak install --user Lin2Win-$V.flatpak\` |"
+            echo "| [\`lin2win-$V-x86_64.tar.gz\`]($R/lin2win-$V-x86_64.tar.gz) | the AppImage's files as a folder: unpack, run \`lin2win/lin2win\` |"
+            echo "| \`lin2win-$V.tar.gz\` | the source |"
+            echo "| \`Lin2Win-$V-sources.tar\` | the source of everything inside the bundles, as the GPL asks |"
+            echo "| \`SHA256SUMS\` | checksums of the files above |"
+            echo
+            echo "All of them need udisks2, which desktop installs already have."
+          } >> notes.md
+      - name: Publish the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Lin2Win ${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file notes.md
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$title" --notes-file notes.md --verify-tag
+          fi
