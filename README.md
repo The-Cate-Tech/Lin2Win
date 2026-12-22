@@ -254,6 +254,7 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
 - [docs/DECISIONS.md](docs/DECISIONS.md): what was chosen, why, and what's still open
 - [docs/LICENSING.md](docs/LICENSING.md): the licence and everything Lin2Win stands on
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's next
+- [docs/TESTING.md](docs/TESTING.md): every automated test, and the by-hand checklist for real sticks
 - [THIRD-PARTY.md](THIRD-PARTY.md), [TRADEMARKS.md](TRADEMARKS.md), [CONTRIBUTING.md](CONTRIBUTING.md),
   [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
 
