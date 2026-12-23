@@ -195,10 +195,13 @@ version, the bundled wimlib, writes the sample Windows and Linux images to a pre
 opens the window offscreen. A pull request that touches packaging runs all of this without
 publishing. Not covered: booting the result, which needs real hardware (README, "What is tested").
 
-## D17. The name starts with "Phosphor"
+## D19. The name starts with "Phosphor"
 
 DECIDED (0.1.2, Dennis, 2026-12-23). Every app in the suite has a name that starts with "Phosphor",
 so one search finds all of them. Shown name: Phosphor Lin2Win; "Lin2Win" stays the short name in
 texts and on the icon. The .rpm is `phosphor-lin2win` and provides and obsoletes `lin2win`, so an
 update replaces it. Unchanged: the command `lin2win`, the app ID, /opt/lin2win, the .deb and AUR
 package names, and the versionless download `lin2win-x86_64.rpm`, which `install.sh` and old links use.
+
+(D17 and D18 belong to the open pull request "tested on real machines, safer drive picking". It was numbered
+0.1.2 too; it becomes 0.1.3 when it is merged.)
