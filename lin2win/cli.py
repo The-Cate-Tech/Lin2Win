@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
 import tempfile
 import threading
@@ -25,7 +26,7 @@ from pathlib import Path
 from . import __version__
 from .core import checksum, iso
 from .core import wimlib as wl
-from .core.util import Lin2WinError, human, human_gib, sha256_file
+from .core.util import Lin2WinError, explain_os_error, human, human_gib, sha256_file
 from .core.writer import SLACK, plan_windows, write_raw, write_windows
 
 
@@ -79,11 +80,16 @@ def main(argv: list[str]) -> int:
     p.add_argument("--sha256", default="")
     p.add_argument("--test-mode", action="store_true")
     a = ap.parse_args(argv)
+    # Stopped by a script or a logout: unmount and tidy up, as Ctrl+C does.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         return {"info": cmd_info, "drives": cmd_drives, "checksum": cmd_checksum,
                 "write": cmd_write}[a.cmd](a)
     except Lin2WinError as e:
         sys.stderr.write(f"\nlin2win: {e}\n")
+        return 1
+    except OSError as e:
+        sys.stderr.write(f"\nlin2win: {explain_os_error(e)}\n")
         return 1
     except KeyboardInterrupt:
         sys.stderr.write("\nlin2win: interrupted\n")

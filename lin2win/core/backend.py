@@ -8,6 +8,7 @@ goes through udisks2 and polkit, so Lin2Win itself never runs as root (decision 
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 from pathlib import Path
@@ -71,8 +72,16 @@ class Backend:
         """Unmount everything on the drive."""
         raise NotImplementedError
 
-    def open_raw(self, drive: Drive, write: bool) -> BinaryIO:
+    def open_raw(self, drive: Drive) -> BinaryIO:
+        """The whole drive, open for reading and writing, with nobody else able to use it."""
         raise NotImplementedError
+
+    def check_can_format(self) -> None:
+        """Raise if FAT32 can't be made here. Called before anything is erased."""
+
+    def stay_awake(self):
+        """Keep the PC from suspending until the returned object is closed."""
+        return io.BytesIO()
 
     def power_off(self, drive: Drive) -> None:
         pass
@@ -84,6 +93,7 @@ class TestBackend(Backend):
     """Pretend drives backed by files in a folder. Nothing outside that folder is touched."""
 
     name = "test"
+    __test__ = False   # not a pytest class
     GB = 1000**3
 
     def __init__(self, root: str | os.PathLike):
@@ -126,9 +136,7 @@ class TestBackend(Backend):
     def release(self, drive: Drive) -> None:
         pass
 
-    def open_raw(self, drive: Drive, write: bool) -> BinaryIO:
+    def open_raw(self, drive: Drive) -> BinaryIO:
         p = Path(drive.device)
-        if write:
-            p.touch()
-            return open(p, "r+b", buffering=0)
-        return open(p, "rb", buffering=0)
+        p.touch()
+        return open(p, "r+b", buffering=0)

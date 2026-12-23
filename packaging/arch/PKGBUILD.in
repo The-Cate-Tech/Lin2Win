@@ -11,7 +11,7 @@ pkgdesc="Make Windows and Linux install USBs, without changing the image"
 arch=('x86_64')
 url="https://github.com/The-Cate-Tech/Lin2Win"
 license=('GPL-3.0-or-later' 'LGPL-3.0-only' 'MIT' 'PSF-2.0')
-depends=('udisks2' 'libglvnd' 'fontconfig' 'freetype2' 'glib2' 'libxkbcommon' 'dbus')
+depends=('udisks2' 'dosfstools' 'libglvnd' 'fontconfig' 'freetype2' 'glib2' 'libxkbcommon' 'dbus')
 optdepends=('libxkbcommon-x11: X11 sessions'
             'xcb-util-cursor: X11 sessions'
             'wayland: Wayland sessions'

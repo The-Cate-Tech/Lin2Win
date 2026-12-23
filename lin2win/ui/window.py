@@ -10,19 +10,21 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-                               QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget)
+                               QMessageBox, QProgressBar, QPushButton, QScrollArea, QVBoxLayout,
+                               QWidget)
 
 from .. import __version__
 from ..core import checksum, iso
 from ..core import wimlib as wl
 from ..core.backend import Backend
-from ..core.drives import Drive
+from ..core.drives import Drive, judge
 from ..core.util import Lin2WinError, Rate, human, human_gib, sha256_file
 from ..core.writer import SLACK, plan_windows, sanitize_label, write_raw, write_windows
 from .theme import stylesheet
 from .workers import Job
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+BYLINE = "By Dennis Godowsky, a.k.a. Cate-Tech"
 
 
 def card(step: str, title: str) -> tuple[QFrame, QVBoxLayout]:
@@ -67,16 +69,21 @@ class MainWindow(QMainWindow):
         self.drive_list: list[Drive] = []
         self.drive_error = ""
         self.job: Job | None = None
+        self.jobs: set[Job] = set()          # every thread still running, so none outlives us
+        self.poll_job: Job | None = None
+        self.notice: tuple[str, str] | None = None   # a result that stays until you do something
+        self._seen: set[str] = set()         # drives offered at the last look
         self.rate = Rate()
         self.setWindowTitle("Lin2Win")
         icon = DATA_DIR / "lin2win.svg"
         if icon.exists():
             self.setWindowIcon(QIcon(str(icon)))
         self.setStyleSheet(stylesheet(look))
-        self.resize(760, 720)
+        self.resize(780, 740)
+        self.setMinimumSize(560, 420)
         self._build()
         self._poll = QTimer(self)
-        self._poll.timeout.connect(self.refresh_drives)
+        self._poll.timeout.connect(self.poll_drives)
         self._poll.start(3000)
         self.refresh_drives()
         self.update_state()
@@ -85,10 +92,11 @@ class MainWindow(QMainWindow):
 
     def _build(self) -> None:
         root = QWidget()
-        lay = QVBoxLayout(root)
-        lay.setContentsMargins(18, 16, 18, 14)
-        lay.setSpacing(12)
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(18, 16, 18, 10)
+        outer.setSpacing(12)
         self.setCentralWidget(root)
+        lay = outer
 
         head = QHBoxLayout()
         title = QLabel("Lin2Win")
@@ -104,6 +112,22 @@ class MainWindow(QMainWindow):
             badge.setObjectName("badge")
             head.addWidget(badge, 0, Qt.AlignTop)
         lay.addLayout(head)
+
+        # The cards scroll on a small screen; the status, progress and buttons below never do.
+        inner = QWidget()
+        inner.setObjectName("cards")
+        inner.setStyleSheet("QWidget#cards { background: transparent; }")
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(12)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet("QScrollArea { background: transparent; }")
+        self.scroll.viewport().setStyleSheet("background: transparent;")
+        self.scroll.setWidget(inner)
+        outer.addWidget(self.scroll, 1)
 
         # 1. image
         c, cl = card("1", "Image")
@@ -131,7 +155,7 @@ class MainWindow(QMainWindow):
         srow = QHBoxLayout()
         self.sum_edit = QLineEdit()
         self.sum_edit.setPlaceholderText("Expected SHA-256 (optional): paste the hash or a SHA256SUMS line")
-        self.sum_edit.textChanged.connect(self.update_state)
+        self.sum_edit.textChanged.connect(self._touched)
         self.sum_btn = QPushButton("Load SHA256SUMS…")
         self.sum_btn.clicked.connect(self.load_sums)
         srow.addWidget(self.sum_edit, 1)
@@ -143,9 +167,10 @@ class MainWindow(QMainWindow):
         c, cl = card("2", "USB drive")
         row = QHBoxLayout()
         self.drive_box = QComboBox()
-        self.drive_box.currentIndexChanged.connect(self.update_state)
+        self.drive_box.setPlaceholderText("Choose a USB drive")
+        self.drive_box.currentIndexChanged.connect(self._touched)
         self.refresh_btn = QPushButton("Refresh")
-        self.refresh_btn.clicked.connect(self.refresh_drives)
+        self.refresh_btn.clicked.connect(self.poll_drives)
         row.addWidget(self.drive_box, 1)
         row.addWidget(self.refresh_btn)
         cl.addLayout(row)
@@ -175,6 +200,8 @@ class MainWindow(QMainWindow):
         row.addStretch(1)
         cl.addLayout(row)
         lay.addWidget(c)
+        lay.addStretch(1)
+        lay = outer
 
         # hint
         self.hint = QFrame()
@@ -197,10 +224,11 @@ class MainWindow(QMainWindow):
             w.setVisible(False)
             lay.addWidget(w)
 
-        lay.addStretch(1)
         row = QHBoxLayout()
-        row.addWidget(dim(f"Lin2Win {__version__} · Cate-Tech · GPL-3.0-or-later · "
-                          f"{'test backend' if self.test_mode else 'udisks2'}"), 1)
+        self.byline = dim(f"Lin2Win {__version__}  ·  {BYLINE}")
+        self.byline.setStyleSheet("font-size: 11px;")
+        self.byline.setToolTip("GPL-3.0-or-later. github.com/The-Cate-Tech/Lin2Win")
+        row.addWidget(self.byline, 1)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(self.cancel_job)
         self.cancel_btn.setVisible(False)
@@ -216,25 +244,25 @@ class MainWindow(QMainWindow):
     def choose_image(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose an ISO or disk image", str(Path.home() / "Downloads"),
-            "Images (*.iso *.img *.raw);;All files (*)")
+            "Images (*.iso *.ISO *.img *.IMG *.raw);;All files (*)")
         if path:
             self.set_image(path)
 
     def set_image(self, path: str) -> None:
-        self.tree, self.plan_error, self.planning = None, "", False
+        self.tree, self.plan_error, self.planning, self.notice = None, "", False, None
         try:
             self.image = iso.inspect(path)
         except OSError as e:
             self.image = None
-            self.plan_error = f"Can't read {path}: {e}"
+            self.path_lbl.setText("No image chosen.")
+            self.plan_error = f"Can't read {path}: {e.strerror or e}"
             self.update_state()
             return
         self.path_lbl.setText(path)
         self.path_lbl.setToolTip(path)
         if self.image.kind == iso.WINDOWS:
             self.start_plan()
-        self.refresh_drives()
-        self.update_state()
+        self._apply_drives(self.drive_list)
 
     def start_plan(self) -> None:
         image = self.image
@@ -249,15 +277,13 @@ class MainWindow(QMainWindow):
         # A second ISO picked while the first is still being checked: drop the first's answer.
         job.finished_ok.connect(lambda r: self._planned(r) if self.image is image else None)
         job.failed.connect(lambda m: self._plan_failed(m) if self.image is image else None)
-        job.start()
-        self._plan_job = job
+        self._run(job)
 
     def _planned(self, result) -> None:
         self.tree, self.wimlib = result
         self.wimlib_checked = True
         self.planning = False
-        self.refresh_drives()
-        self.update_state()
+        self._apply_drives(self.drive_list)
 
     def _plan_failed(self, msg: str) -> None:
         self.planning = False
@@ -298,27 +324,55 @@ class MainWindow(QMainWindow):
         return self.image.size
 
     def refresh_drives(self) -> None:
+        """Look now, and wait for the answer. The window's own polling uses poll_drives()."""
         if self.job is not None:
             return
         try:
-            self.drive_list = self.backend.drives(self.need_bytes())
-            self.drive_error = ""
+            found, self.drive_error = self.backend.drives(self.need_bytes()), ""
         except Lin2WinError as e:
-            self.drive_list, self.drive_error = [], str(e)
-        keep = self.current_drive()
-        keep_key = keep.key if keep else None
+            found, self.drive_error = [], str(e)
+        self._apply_drives(found)
+
+    def poll_drives(self) -> None:
+        """Look in the background, so a slow or waking drive never freezes the window."""
+        if self.job is not None or self.poll_job is not None:
+            return
+        job = self.poll_job = Job(lambda progress, cancel: self.backend.drives(), self)
+
+        def ok(found):
+            self.poll_job, self.drive_error = None, ""
+            self._apply_drives(found)
+
+        def bad(msg):
+            self.poll_job, self.drive_error = None, msg
+            self._apply_drives([])
+
+        job.finished_ok.connect(ok)
+        job.failed.connect(bad)
+        self._run(job)
+
+    def _apply_drives(self, found: list[Drive]) -> None:
+        if self.job is not None:
+            return
+        self.drive_list = [judge(d, self.need_bytes()) for d in found]
+        keep_key = self.drive_box.currentData()
         offered = [d for d in self.drive_list if d.offered]
         shown = [(d.key, f"{d.name}  ·  {human(d.size)}  ·  {d.device}") for d in offered]
         current = [(self.drive_box.itemData(i), self.drive_box.itemText(i))
                    for i in range(self.drive_box.count())]
         if shown != current:
+            idx = next((i for i, (k, _) in enumerate(shown) if k == keep_key), -1)
+            # Picked for you only when there is no doubt: the one drive, just plugged in, and
+            # not backup-drive sized. If yours is unplugged, nothing takes its place (D17).
+            if idx < 0 and len(offered) == 1 and not offered[0].big and offered[0].key not in self._seen:
+                idx = 0
             self.drive_box.blockSignals(True)
             self.drive_box.clear()
             for key, text in shown:
                 self.drive_box.addItem(text, key)
-            idx = self.drive_box.findData(keep_key) if keep_key else -1
-            self.drive_box.setCurrentIndex(idx if idx >= 0 else 0 if shown else -1)
+            self.drive_box.setCurrentIndex(idx)
             self.drive_box.blockSignals(False)
+        self._seen = {d.key for d in offered}
         hidden = [d for d in self.drive_list if not d.offered]
         self.hidden_lbl.setText(
             "Not offered: " + "; ".join(f"{d.name} ({d.device or 'no media'}): {d.hidden_reason}"
@@ -331,6 +385,16 @@ class MainWindow(QMainWindow):
             if d.key == key and d.offered:
                 return d
         return None
+
+    def _touched(self, *_) -> None:
+        """You changed something, so the last result has been read."""
+        self.notice = None
+        self.update_state()
+
+    def _run(self, job: Job) -> None:
+        self.jobs.add(job)
+        job.finished.connect(lambda: (self.jobs.discard(job), job.deleteLater()))
+        job.start()
 
     # --- state --------------------------------------------------------------------------------
 
@@ -366,7 +430,7 @@ class MainWindow(QMainWindow):
         if d:
             parts = ", ".join(d.partitions) if d.partitions else "no partitions"
             self.drive_detail.setText(f"{d.name}, serial {d.serial or '?'}, {d.bus.upper() or '?'}. "
-                                      f"Now on it: {parts}.")
+                                      f"Now on it: {parts}." + (" " + big_text(d) if d.big else ""))
         else:
             self.drive_detail.setText("")
         for w in (self.pick_btn, self.sum_btn, self.sum_edit, self.drive_box, self.refresh_btn,
@@ -378,7 +442,7 @@ class MainWindow(QMainWindow):
         ok, text, kind = self._readiness(img, tree, d)
         self.write_btn.setEnabled(ok and not busy)
         if not busy:
-            self.set_hint(text, kind)
+            self.set_hint(*(self.notice or (text, kind)))
 
     def _readiness(self, img, tree, d) -> tuple[bool, str, str]:
         _, sum_err = self.expected_sum() if img else ("", "")
@@ -404,6 +468,8 @@ class MainWindow(QMainWindow):
         if d is None:
             if any(x.hidden_reason == "too small for this image" for x in self.drive_list):
                 return False, "The USB drive plugged in is too small for this image.", "warn"
+            if any(x.offered for x in self.drive_list):
+                return False, "Choose the USB drive to write to.", ""
             return False, "Plug in a USB drive. It shows up here by itself.", ""
         what = "Windows installer USB" if img.kind == iso.WINDOWS else "bootable USB"
         return True, (f"Ready to make a {what} on {d.name} ({human(d.size)}). Everything on that "
@@ -445,10 +511,11 @@ class MainWindow(QMainWindow):
         for w in (self.stage_lbl, self.bar, self.rate_lbl, self.cancel_btn):
             w.setVisible(True)
         self.cancel_btn.setEnabled(True)
+        self.notice = None
         self.set_hint(f"Writing to {d.name}. Don't unplug it. Your system may ask for your password.",
                       "warn")
         self.update_state()
-        self.job.start()
+        self._run(self.job)
 
     def _progress(self, stage: str, done, total) -> None:
         self.stage_lbl.setText(stage)
@@ -472,19 +539,23 @@ class MainWindow(QMainWindow):
     def _done(self, res) -> None:
         self._end()
         text = "\n".join(res.lines + ([""] + res.notes if res.notes else []))
-        self.set_hint("Finished. " + res.lines[-1], "ok")
+        self._say("Finished. " + res.lines[-1], "ok")
         QMessageBox.information(self, "Lin2Win: done", text)
 
     def _failed(self, msg: str) -> None:
         self._end()
-        self.set_hint(msg, "warn")
+        self._say(msg, "warn")
         QMessageBox.warning(self, "Lin2Win: stopped", msg)
 
     def _cancelled(self) -> None:
         self._end()
         msg = ("Cancelled. If the drive had already been erased it is now incomplete: write it "
                "again, or format it with your file manager.")
-        self.set_hint(msg, "warn")
+        self._say(msg, "warn")
+
+    def _say(self, text: str, kind: str) -> None:
+        self.notice = (text, kind)
+        self.update_state()
 
     def cancel_job(self) -> None:
         if self.job:
@@ -501,7 +572,16 @@ class MainWindow(QMainWindow):
                                     "or wait for it to finish.")
             ev.ignore()
             return
+        # An ISO may still be open for its first look: let it unmount before we go.
+        self._poll.stop()
+        for job in list(self.jobs):
+            job.cancel.set()
+            job.wait(30000)
         ev.accept()
+
+
+def big_text(d: Drive) -> str:
+    return f"At {human(d.size)} this is larger than most USB sticks: make sure it isn't a backup drive."
 
 
 class ConfirmDialog(QDialog):
@@ -523,6 +603,11 @@ class ConfirmDialog(QDialog):
         bl.addWidget(head)
         now = ", ".join(d.partitions) if d.partitions else "no partitions"
         bl.addWidget(dim(f"{human(d.size)}  ·  {d.device}  ·  serial {d.serial or '?'}\nNow on it: {now}"))
+        if d.big:
+            warn = QLabel(big_text(d))
+            warn.setObjectName("bad")
+            warn.setWordWrap(True)
+            bl.addWidget(warn)
         lay.addWidget(box)
         steps = []
         if check_sum:
@@ -543,7 +628,7 @@ class ConfirmDialog(QDialog):
         steps_lbl.setWordWrap(True)
         lay.addWidget(steps_lbl)
         if not test_mode:
-            lay.addWidget(dim("Your system will ask for your password (through udisks2 and polkit) "
+            lay.addWidget(dim("Your system may ask for your password (through udisks2 and polkit) "
                               "before the drive is touched."))
         self.chk = QCheckBox(f"I understand everything on {d.name} ({human(d.size)}) will be erased.")
         lay.addWidget(self.chk)

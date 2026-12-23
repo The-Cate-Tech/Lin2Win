@@ -19,6 +19,7 @@ URL:            https://github.com/The-Cate-Tech/Lin2Win
 BuildArch:      x86_64
 AutoReqProv:    no
 Requires:       udisks2
+Requires:       dosfstools
 Requires:       libEGL.so.1()(64bit)
 Requires:       libGL.so.1()(64bit)
 Requires:       libfontconfig.so.1()(64bit)
