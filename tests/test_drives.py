@@ -61,3 +61,13 @@ def test_polkit_errors_are_explained():
     assert "polkit agent" in m and "hyprpolkitagent" in m
     assert "cancelled" in str(udisks._friendly(E("org.freedesktop.UDisks2.Error.NotAuthorizedDismissed", "x")))
     assert "wrong" in str(udisks._friendly(E("org.freedesktop.UDisks2.Error.NotAuthorized", "x")))
+
+
+def test_a_disc_drive_is_never_a_target():
+    d = Drive("k", "/dev/sr0", "BW-16D1X-U", size=25 * 10**9, removable=True, optical=True)
+    assert "Blu-ray" in judge(d).hidden_reason
+    assert judge(Drive("k", "/dev/sr1", "USB DVD", size=10**9, bus="usb", optical=True)).hidden_reason
+
+
+def test_an_image_that_just_fits_is_allowed():
+    assert judge(Drive("k", "/dev/sdb", "S", size=8 * 10**9, bus="usb"), 8 * 10**9).offered

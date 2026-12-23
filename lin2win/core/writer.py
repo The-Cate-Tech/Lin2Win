@@ -8,6 +8,7 @@ never touched, and both read the result back by default.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import os
 import shutil
@@ -20,7 +21,7 @@ from .backend import Backend
 from .drives import Drive, judge
 from .iso import ImageInfo, WindowsTree, scan_windows
 from .util import (CHUNK, Lin2WinError, Progress, check, human, human_gib, no_progress,
-                   sha256_file, sync_with_progress)
+                   explain_os_error, sha256_file, sync_with_progress, syncfs)
 
 SLACK = 64 * 1024 * 1024   # FAT32 tables and the GPT take a little room
 
@@ -29,6 +30,20 @@ SLACK = 64 * 1024 * 1024   # FAT32 tables and the GPT take a little room
 class Result:
     lines: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+
+
+def _careful(fn):
+    """Around both writers: no suspend while writing, and plain words for a pulled stick."""
+    @functools.wraps(fn)
+    def run(backend, *a, **k):
+        awake = backend.stay_awake()
+        try:
+            return fn(backend, *a, **k)
+        except OSError as e:
+            raise Lin2WinError(explain_os_error(e)) from e
+        finally:
+            awake.close()
+    return run
 
 
 def _guard(backend: Backend, drive: Drive, need: int) -> Drive:
@@ -66,6 +81,7 @@ def _copy(src: Path, dst: Path, progress: Progress, cancel, done: int, total: in
     return done
 
 
+@_careful
 def write_windows(backend: Backend, drive: Drive, image: ImageInfo, label: str = "WINDOWS",
                   verify: bool = True, power_off: bool = False, progress: Progress = no_progress,
                   cancel: threading.Event | None = None, finder=wl.find) -> Result:
@@ -85,6 +101,7 @@ def write_windows(backend: Backend, drive: Drive, image: ImageInfo, label: str =
                     f"install.wim is {human_gib(tree.install_size)}, over FAT32's 4 GiB limit, so "
                     "it must be split, which needs wimlib-imagex. Nothing was written.\n"
                     + wl.install_hint())
+        backend.check_can_format()
         drive = _guard(backend, drive, tree.total + SLACK)
         check(cancel)
 
@@ -131,7 +148,7 @@ def write_windows(backend: Backend, drive: Drive, image: ImageInfo, label: str =
                     f"Split {tree.install_rel} ({human_gib(tree.install_size)}) into {len(parts)} "
                     f".swm parts with wimlib-imagex ({w.where}), as DISM /Split-Image would.")
 
-            sync_with_progress(progress)
+            sync_with_progress(progress, flush=lambda: syncfs(dst_root))
             check(cancel)
 
             if verify:
@@ -140,6 +157,7 @@ def write_windows(backend: Backend, drive: Drive, image: ImageInfo, label: str =
                 for rel, size in copy_list:
                     a = sha256_file(src_root / rel, progress, cancel, "Verifying files", vdone, vtotal)
                     vdone += size
+                    _drop_file_cache(root / rel)
                     b = sha256_file(root / rel, progress, cancel, "Verifying files", vdone, vtotal)
                     vdone += size
                     if a != b:
@@ -161,6 +179,7 @@ def write_windows(backend: Backend, drive: Drive, image: ImageInfo, label: str =
     return res
 
 
+@_careful
 def write_raw(backend: Backend, drive: Drive, image: ImageInfo, verify: bool = True,
               power_off: bool = False, progress: Progress = no_progress,
               cancel: threading.Event | None = None) -> Result:
@@ -173,7 +192,7 @@ def write_raw(backend: Backend, drive: Drive, image: ImageInfo, verify: bool = T
     h = hashlib.sha256()
     # ---- the drive is overwritten from here on ----
     progress("Opening the drive", 0, 0)
-    out = backend.open_raw(drive, write=True)
+    dev = backend.open_raw(drive)
     try:
         done = 0
         with open(image.path, "rb") as src:
@@ -181,40 +200,41 @@ def write_raw(backend: Backend, drive: Drive, image: ImageInfo, verify: bool = T
                 check(cancel)
                 view = memoryview(chunk)
                 while view:
-                    n = out.write(view)
+                    n = dev.write(view)
                     if not n:
                         raise Lin2WinError("The drive stopped taking data.")
                     view = view[n:]
                 h.update(chunk)
                 done += len(chunk)
                 progress("Writing the image", done, size)
-        sync_with_progress(progress, flush=lambda: os.fsync(out.fileno()))
-        _drop_cache(out)
-    finally:
-        out.close()
-    res.lines.append(f"Wrote {human(size)} to {drive.name} ({drive.device}), byte for byte.")
-    if verify:
-        inp = backend.open_raw(drive, write=False)
-        try:
-            _drop_cache(inp)
+        sync_with_progress(progress, flush=lambda: os.fsync(dev.fileno()))
+        res.lines.append(f"Wrote {human(size)} to {drive.name} ({drive.device}), byte for byte.")
+        if verify:
+            _drop_cache(dev)     # so this reads the stick, not Linux's memory
+            dev.seek(0)
             v = hashlib.sha256()
             left = size
             while left:
                 check(cancel)
-                chunk = inp.read(min(CHUNK, left))
+                chunk = dev.read(min(CHUNK, left))
                 if not chunk:
                     raise Lin2WinError("The drive ended before the image did.")
                 v.update(chunk)
                 left -= len(chunk)
                 progress("Verifying the drive", size - left, size)
-        finally:
-            inp.close()
-        if v.hexdigest() != h.hexdigest():
-            raise Lin2WinError("What was read back from the USB doesn't match the image. The "
-                               "stick may be failing, or fake (claiming more space than it has).")
-        res.lines.append(f"Verified: read back from the drive, SHA-256 {h.hexdigest()[:16]}… matches.")
+            if v.hexdigest() != h.hexdigest():
+                raise Lin2WinError("What was read back from the USB doesn't match the image. The "
+                                   "stick may be failing, or fake (claiming more space than it has).")
+            res.lines.append(f"Verified: read back from the drive, SHA-256 {h.hexdigest()[:16]}… matches.")
+    finally:
+        dev.close()
     _finish(backend, drive, power_off, res)
     return res
+
+
+def _drop_file_cache(path: Path) -> None:
+    with open(path, "rb") as f:
+        _drop_cache(f)
 
 
 def _drop_cache(f) -> None:

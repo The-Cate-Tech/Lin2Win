@@ -30,6 +30,7 @@ on:
       - "packaging/**"
       - "data/**"
       - "lin2win/**"
+      - "tests/vm/**"
       - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
@@ -78,7 +79,7 @@ jobs:
           python -m venv /tmp/t
           /tmp/t/bin/pip install -q -e ".[dev]"
           QT_QPA_PLATFORM=offscreen /tmp/t/bin/python -m pytest -q
-          shellcheck -S warning scripts/*.sh
+          shellcheck -S warning scripts/*.sh tests/vm/*.sh
       - name: AppImage, portable tarball, sources
         env:
           REQUIRE_XCB_CURSOR: "1"
@@ -204,9 +205,70 @@ jobs:
           assert wimlib.find().where == 'bundled'
           print('window and bundled wimlib: ok')"
 
+  images:
+    # The two stand-in ISOs the VMs write (tests/vm/images.sh): nothing of Microsoft's in them.
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: dist
+      - name: Make them
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq genisoimage xorriso mtools grub-common grub-efi-amd64-bin >/dev/null
+          mkdir t && tar xzf dist/lin2win-*-x86_64.tar.gz -C t
+          tests/vm/images.sh img t/lin2win/usr/bin/wimlib-imagex
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-images
+          path: img/
+          compression-level: 0
+          retention-days: 1
+
+  vm:
+    # A real machine for each distro family, a USB stick QEMU emulates, the real udisks2, and
+    # then a UEFI PC booted from the result (D18).
+    needs: [build, flatpak, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: rocky10, kind: rpm, url: "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2" }
+          - { name: centos-stream10, kind: rpm, url: "https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-GenericCloud-10-latest.x86_64.qcow2" }
+          - { name: debian13, kind: deb, url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2" }
+          - { name: arch, kind: arch, url: "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2" }
+          - { name: rocky10-flatpak, kind: flatpak, url: "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2" }
+    name: "VM: ${{ matrix.name }}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dl
+      - name: QEMU with KVM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils ovmf >/dev/null
+          sudo chmod 666 /dev/kvm
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          mkdir dist && cp dl/build/* dl/flatpak/* dist/ && df -h . | tail -1
+      - name: Write a stick and boot from it
+        env:
+          VM_TMP: ${{ runner.temp }}
+        run: tests/vm/run.sh "${{ matrix.name }}" "${{ matrix.url }}" "${{ matrix.kind }}" dist dl/vm-images
+
   publish:
     if: github.event_name != 'pull_request'
-    needs: [build, flatpak, distros]
+    needs: [build, flatpak, distros, vm]
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # to create the Release and upload its files; nothing else
@@ -220,6 +282,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dl
+          pattern: "{build,flatpak}"
       - name: Gather, add the versionless copies, SHA256SUMS
         run: |
           mkdir dist && cp dl/*/* dist/

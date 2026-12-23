@@ -81,15 +81,16 @@ def test_raw_write_and_read_back(backend, usb, made):
 def test_raw_verify_catches_a_bad_stick(backend, usb, made, monkeypatch):
     real = backend.open_raw
 
-    def lying(drive, write):
-        f = real(drive, write)
-        if write:
-            return f
-        data = bytearray(f.read())
-        f.close()
-        data[100] ^= 0xFF
-        import io
-        return io.BytesIO(bytes(data))
+    def lying(drive):
+        f = real(drive)
+
+        class Bad:
+            def __getattr__(self, n):
+                return getattr(f, n)
+
+            def read(self, n):
+                return b"\xff" + f.read(n)[1:]
+        return Bad()
 
     monkeypatch.setattr(backend, "open_raw", lying)
     with pytest.raises(Lin2WinError, match="doesn't match"):
@@ -131,3 +132,23 @@ def test_labels():
     assert writer.sanitize_label("my win 11 usb!") == "MYWIN11USB"
     assert writer.sanitize_label("") == "WINDOWS"
     assert writer.sanitize_label("ÄÖÜ") == "WINDOWS"
+
+
+def test_missing_mkfs_is_found_before_erasing(backend, usb, made, monkeypatch):
+    def no():
+        raise Lin2WinError("This system has no mkfs.vfat")
+    monkeypatch.setattr(backend, "check_can_format", no)
+    with pytest.raises(Lin2WinError, match="mkfs.vfat"):
+        writer.write_windows(backend, usb, iso.inspect(made[0]))
+    assert not (backend.root / "test-usb.fat32").exists()
+
+
+@pytest.mark.parametrize("code,words", [("EIO", "unplugged"), ("ENOSPC", "fake")])
+def test_a_pulled_or_fake_stick_is_explained(backend, usb, made, monkeypatch, code, words):
+    import errno
+
+    def boom(*a, **k):
+        raise OSError(getattr(errno, code), "x")
+    monkeypatch.setattr(writer, "_copy", boom)
+    with pytest.raises(Lin2WinError, match=words):
+        writer.write_windows(backend, usb, iso.inspect(made[0]))

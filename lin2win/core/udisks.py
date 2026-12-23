@@ -31,6 +31,16 @@ I_LOOP = UD + ".Loop"
 I_SWAP = UD + ".Swapspace"
 MS_BASIC_DATA = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"   # GPT type for a FAT32 data partition
 LONG = 900.0   # a polkit prompt waits for the person
+FAT_MAX = 1024**4   # FAT32 stops at 2 TiB; on anything larger, use the first 1 TiB
+LOGIN = "org.freedesktop.login1"
+
+
+def in_flatpak() -> bool:
+    return os.path.exists("/.flatpak-info")
+
+
+def _is_busy(err: Exception) -> bool:
+    return "busy" in str(err).lower()
 
 
 def _s(value) -> str:
@@ -55,13 +65,18 @@ def _friendly(err) -> Lin2WinError:
         return Lin2WinError(
             "No password prompt could be shown: no polkit agent is running. GNOME, KDE Plasma, "
             "Cinnamon, XFCE and MATE start one by themselves. On a bare window manager (Hyprland, "
-            "Sway, i3) start one first: hyprpolkitagent, polkit-gnome or lxqt-policykit. Nothing "
-            "was changed.")
+            "Sway, i3) start one first: hyprpolkitagent, polkit-gnome or lxqt-policykit. Over SSH, "
+            "run the lin2win command with sudo. Nothing was changed by that step.")
     if "NotAuthorizedDismissed" in name:
         return Lin2WinError("The password prompt was cancelled. Nothing was changed by that step.")
     if "NotAuthorized" in name:
         return Lin2WinError("Permission was refused: the password was wrong, or this account "
                             "isn't allowed to manage drives. Nothing was changed by that step.")
+    if "unknown filesystem type" in detail.lower() and "udf" in detail.lower():
+        return Lin2WinError(
+            "This system can't open UDF, the format Windows ISOs use: the kernel's udf module is "
+            "missing or blocked (hardened systems often block it in /etc/modprobe.d). "
+            f"({detail})")
     if "DeviceBusy" in name or "busy" in detail.lower():
         return Lin2WinError("The drive is busy. Close any window or terminal that has files open "
                             f"on it, then try again. ({detail})")
@@ -119,6 +134,10 @@ def descendants(dev: str) -> set[str]:
     return paths
 
 
+class NotVisible(Lin2WinError):
+    pass
+
+
 class UDisksBackend(Backend):
     name = "udisks2"
 
@@ -155,6 +174,50 @@ class UDisksBackend(Backend):
         sigs = {bool: "b", str: "s", int: "t"}
         return {k.replace("_", "-").replace("auth-", "auth."): (sigs[type(v)], v)
                 for k, v in kw.items()}
+
+    def _retry_busy(self, fn, tries: int = 8, wait: float = 0.75):
+        """Desktops and file indexers grab a new volume for a moment. Wait them out."""
+        for i in range(tries):
+            try:
+                return fn()
+            except Lin2WinError as e:
+                if not _is_busy(e) or i == tries - 1:
+                    raise
+                time.sleep(wait)
+
+    def _unmount(self, conn, path: str) -> None:
+        """Unmount every place this block device is mounted; fine if it isn't."""
+        for _ in range(16):
+            if not _prop(self._objects(conn).get(path, {}), I_FS, "MountPoints", []):
+                return
+            self._retry_busy(lambda: self._call(conn, path, I_FS, "Unmount", "a{sv}",
+                                                (self._opts(),), timeout=LONG))
+
+    def check_can_format(self) -> None:
+        """udisks2 makes FAT32 with mkfs.vfat (dosfstools), which some distros leave out.
+        Found out before the drive is erased, not after."""
+        with self._conn() as conn:
+            ((ok, missing),) = self._call(conn, MANAGER, UD + ".Manager", "CanFormat", "s", ("vfat",))
+        if not ok:
+            raise Lin2WinError(
+                f"This system has no {missing or 'mkfs.vfat'}, which makes FAT32. Install the "
+                "dosfstools package and try again. Nothing was written.")
+
+    def stay_awake(self):
+        """Ask systemd not to suspend mid-write. Best effort: returns something to close()."""
+        try:
+            from jeepney import DBusAddress, new_method_call
+            from jeepney.io.blocking import open_dbus_connection
+            from jeepney.wrappers import unwrap_msg
+            with open_dbus_connection(bus="SYSTEM", enable_fds=True) as conn:
+                msg = new_method_call(
+                    DBusAddress("/org/freedesktop/login1", bus_name=LOGIN, interface=LOGIN + ".Manager"),
+                    "Inhibit", "ssss", ("sleep:idle:handle-lid-switch", "Lin2Win",
+                                        "Writing a USB drive", "block"))
+                (fd,) = unwrap_msg(conn.send_and_get_reply(msg, timeout=5))
+            return os.fdopen(fd.to_raw_fd(), "rb", buffering=0)
+        except Exception:   # no logind, or not allowed: writing still works
+            return super().stay_awake()
 
     def _wait_iface(self, conn, path: str, iface: str, seconds: float = 15.0) -> dict:
         end = time.monotonic() + seconds
@@ -196,6 +259,9 @@ class UDisksBackend(Backend):
                       size=int(_prop(bifaces, I_BLOCK, "Size", 0) or 0) if bifaces else 0,
                       bus=_s(g("ConnectionBus", "")),
                       removable=bool(g("Removable", False) or g("MediaRemovable", False)),
+                      optical=(bool(g("Optical", False)) or dev.startswith("/dev/sr")
+                               or any(str(m).startswith("optical")
+                                      for m in g("MediaCompatibility", []) or [])),
                       read_only=bool(_prop(bifaces, I_BLOCK, "ReadOnly", False)))
             devs = descendants(dev) if dev else set()
             for p in devs:
@@ -250,8 +316,7 @@ class UDisksBackend(Backend):
             blocks.sort(key=lambda p: I_PART in objs.get(p, {}))
             for b in blocks:
                 ifaces = objs.get(b, {})
-                if I_FS in ifaces and _prop(ifaces, I_FS, "MountPoints", []):
-                    self._call(conn, b, I_FS, "Unmount", "a{sv}", (self._opts(),), timeout=LONG)
+                self._unmount(conn, b)
                 if I_SWAP in ifaces and _prop(ifaces, I_SWAP, "Active", False):
                     raise Lin2WinError(f"{drive.name} holds active swap; it can't be erased.")
                 if UD + ".Encrypted" in ifaces and _prop(ifaces, UD + ".Encrypted", "CleartextDevice", "/") != "/":
@@ -260,16 +325,25 @@ class UDisksBackend(Backend):
     # --- Windows: FAT32 target -------------------------------------------------------------------
 
     def _mount(self, conn, path: str) -> str:
-        from jeepney.wrappers import DBusErrorResponse  # noqa: F401
         try:
             (mp,) = self._call(conn, path, I_FS, "Mount", "a{sv}", (self._opts(),), timeout=LONG)
-            return mp
+            return self._visible(mp)
         except Lin2WinError:
             ifaces = self._objects(conn).get(path, {})
             mps = _prop(ifaces, I_FS, "MountPoints", [])
             if mps:  # the desktop mounted it first
-                return _s(mps[0])
+                return self._visible(_s(mps[0]))
             raise
+
+    @staticmethod
+    def _visible(mp: str) -> str:
+        """A Flatpak sees /run/media only if it existed when the app started, and udisks2 makes
+        it at the first mount after boot. By now it exists, so starting again is enough."""
+        if in_flatpak() and not os.path.isdir(mp):
+            raise NotVisible(
+                "The Flatpak sandbox can't see newly mounted drives yet. Close Lin2Win and open "
+                "it again; this is only needed once after the PC starts.")
+        return mp
 
     def prepare_fat32(self, drive: Drive, label: str) -> Target:
         self.release(drive)
@@ -280,7 +354,7 @@ class UDisksBackend(Backend):
             self._wait_iface(conn, whole, I_TABLE)
             (part,) = self._call(
                 conn, whole, I_TABLE, "CreatePartitionAndFormat", "ttssa{sv}sa{sv}",
-                (1024 * 1024, 0, MS_BASIC_DATA, label, self._opts(), "vfat",
+                (1024 * 1024, FAT_MAX if drive.size > FAT_MAX else 0, MS_BASIC_DATA, label, self._opts(), "vfat",
                  self._opts(label=label)), timeout=LONG)
             self._wait_iface(conn, part, I_FS)
             fstype = _s(_prop(self._objects(conn)[part], I_BLOCK, "IdType", ""))
@@ -301,21 +375,25 @@ class UDisksBackend(Backend):
             os.close(fd)
 
         def close():
-            with self._conn() as c:
+            # Never fails the job: the ISO is read-only, and "autoclear" makes the loop device
+            # go away by itself at the last unmount, even after a crash.
+            for step in (lambda c: self._unmount(c, loop),
+                         lambda c: self._call(c, loop, I_LOOP, "Delete", "a{sv}", (self._opts(),))):
                 try:
-                    ifaces = self._objects(c).get(loop, {})
-                    if _prop(ifaces, I_FS, "MountPoints", []):
-                        self._call(c, loop, I_FS, "Unmount", "a{sv}", (self._opts(),))
-                finally:
-                    try:
-                        self._call(c, loop, I_LOOP, "Delete", "a{sv}", (self._opts(),))
-                    except Lin2WinError:
-                        pass
+                    with self._conn() as c:
+                        if loop in self._objects(c):
+                            step(c)
+                except Lin2WinError:
+                    pass
 
         try:
             with self._conn() as conn:
                 self._wait_iface(conn, loop, I_FS, 20)
                 root = self._mount(conn, loop)
+                try:
+                    self._call(conn, loop, I_LOOP, "SetAutoclear", "ba{sv}", (True, self._opts()))
+                except Lin2WinError:
+                    pass
         except Exception:
             close()
             raise
@@ -323,20 +401,25 @@ class UDisksBackend(Backend):
 
     # --- raw -----------------------------------------------------------------------------------
 
-    def open_raw(self, drive: Drive, write: bool) -> BinaryIO:
-        if write:
+    def open_raw(self, drive: Drive) -> BinaryIO:
+        # One exclusive read-write handle for both the write and the read-back. If the drive were
+        # closed in between, the desktop could mount the new partitions and change them (mounting
+        # FAT32 sets a "dirty" bit), and a good stick would fail its check.
+        def attempt():
             self.release(drive)
-        with self._conn() as conn:
-            whole, _ = self._blocks_of(conn, drive)
-            method = "OpenForRestore" if write else "OpenForBackup"
-            (fd,) = self._call(conn, whole, I_BLOCK, method, "a{sv}", (self._opts(),), timeout=LONG)
-        raw = fd.to_raw_fd() if hasattr(fd, "to_raw_fd") else int(fd)
-        return os.fdopen(raw, "wb" if write else "rb", buffering=0)
+            with self._conn() as conn:
+                whole, _ = self._blocks_of(conn, drive)
+                return self._call(conn, whole, I_BLOCK, "OpenDevice", "sa{sv}",
+                                  ("rw", {"flags": ("i", os.O_EXCL | os.O_CLOEXEC)}), timeout=LONG)
+        (fd,) = self._retry_busy(attempt)
+        return os.fdopen(fd.to_raw_fd(), "r+b", buffering=0)
 
     def power_off(self, drive: Drive) -> None:
-        self.release(drive)
-        with self._conn() as conn:
-            self._call(conn, drive.key, I_DRIVE, "PowerOff", "a{sv}", (self._opts(),), timeout=LONG)
+        def attempt():
+            self.release(drive)
+            with self._conn() as conn:
+                self._call(conn, drive.key, I_DRIVE, "PowerOff", "a{sv}", (self._opts(),), timeout=LONG)
+        self._retry_busy(attempt)
 
 
 class _UDisksTarget(Target):
@@ -346,16 +429,18 @@ class _UDisksTarget(Target):
 
     def remount(self) -> str:
         with self.b._conn() as conn:
-            self.b._call(conn, self.part, I_FS, "Unmount", "a{sv}", (self.b._opts(),), timeout=LONG)
+            try:
+                self.b._unmount(conn, self.part)
+            except Lin2WinError as e:
+                if not _is_busy(e):
+                    raise
+                return self.root   # someone is browsing it: the verify drops each file's cache
             self.root = self.b._mount(conn, self.part)
         return self.root
 
     def close(self) -> None:
         try:
             with self.b._conn() as conn:
-                ifaces = self.b._objects(conn).get(self.part, {})
-                if _prop(ifaces, I_FS, "MountPoints", []):
-                    self.b._call(conn, self.part, I_FS, "Unmount", "a{sv}", (self.b._opts(),),
-                                 timeout=LONG)
+                self.b._unmount(conn, self.part)
         except Lin2WinError:
             pass
