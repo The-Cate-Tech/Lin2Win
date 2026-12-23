@@ -8,7 +8,7 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/The-Cate-Tech/Lin2Win
 Installed-Size: @SIZE@
-Description: Make Windows and Linux install USBs, without changing the image
+Description: Phosphor Lin2Win, to make Windows and Linux install USBs, without changing the image
  Lin2Win turns a Windows ISO from Microsoft into a bootable UEFI install USB on
  Linux, and writes Linux live ISOs too. Windows files are copied onto FAT32
  unchanged; an install.wim over 4 GiB is split into .swm parts, the method

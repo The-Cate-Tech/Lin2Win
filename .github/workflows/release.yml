@@ -4,7 +4,7 @@
 # Builds every download on GitHub's own machines (D12, D14), installs each one on real distros
 # (D16), and, for a version tag (v0.1.1, ...), publishes them as that version's Release:
 #   Lin2Win-VERSION-x86_64.AppImage (+ .zsync)   the app in one file, any distro
-#   lin2win-VERSION-1.x86_64.rpm                 Rocky, RHEL, Alma, Fedora, openSUSE
+#   phosphor-lin2win-VERSION-1.x86_64.rpm        Rocky, RHEL, Alma, Fedora, openSUSE
 #   lin2win_VERSION_amd64.deb                    Debian, Ubuntu, Mint, Pop!_OS
 #   Lin2Win-VERSION.flatpak                      a Flatpak bundle (Freedesktop 25.08 runtime)
 #   lin2win-VERSION-x86_64.tar.gz                the same files as a folder, for systems without FUSE
@@ -165,8 +165,8 @@ jobs:
         run: |
           set -eux
           case "$KIND" in
-            rpm) dnf install -y "dist/lin2win-$V-1.x86_64.rpm" python3 ;;
-            zypper) zypper --non-interactive install --allow-unsigned-rpm "dist/lin2win-$V-1.x86_64.rpm" python3 ;;
+            rpm) dnf install -y "dist/phosphor-lin2win-$V-1.x86_64.rpm" python3 ;;
+            zypper) zypper --non-interactive install --allow-unsigned-rpm "dist/phosphor-lin2win-$V-1.x86_64.rpm" python3 ;;
             deb) apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "./dist/lin2win_${V}_amd64.deb" python3 ;;
             tarball)
               pacman -Sy --noconfirm --needed udisks2 libglvnd fontconfig freetype2 glib2 libxkbcommon dbus python
@@ -224,7 +224,7 @@ jobs:
         run: |
           mkdir dist && cp dl/*/* dist/
           cp "dist/Lin2Win-$V-x86_64.AppImage" dist/Lin2Win-x86_64.AppImage
-          cp "dist/lin2win-$V-1.x86_64.rpm" dist/lin2win-x86_64.rpm
+          cp "dist/phosphor-lin2win-$V-1.x86_64.rpm" dist/lin2win-x86_64.rpm
           cp "dist/lin2win_${V}_amd64.deb" dist/lin2win_amd64.deb
           cp "dist/lin2win-$V-x86_64.tar.gz" dist/lin2win-x86_64.tar.gz
           ( cd dist && sha256sum * > SHA256SUMS )
@@ -245,8 +245,8 @@ jobs:
 
           | Your system | Download | Then |
           |---|---|---|
-          | Rocky, RHEL, Alma, Fedora | [\`lin2win-$V-1.x86_64.rpm\`]($R/lin2win-$V-1.x86_64.rpm) | \`sudo dnf install ./lin2win-$V-1.x86_64.rpm\` |
-          | openSUSE | the same .rpm | \`sudo zypper install --allow-unsigned-rpm ./lin2win-$V-1.x86_64.rpm\` |
+          | Rocky, RHEL, Alma, Fedora | [\`phosphor-lin2win-$V-1.x86_64.rpm\`]($R/phosphor-lin2win-$V-1.x86_64.rpm) | \`sudo dnf install ./phosphor-lin2win-$V-1.x86_64.rpm\` |
+          | openSUSE | the same .rpm | \`sudo zypper install --allow-unsigned-rpm ./phosphor-lin2win-$V-1.x86_64.rpm\` |
           | Debian, Ubuntu, Mint, Pop!_OS | [\`lin2win_${V}_amd64.deb\`]($R/lin2win_${V}_amd64.deb) | \`sudo apt install ./lin2win_${V}_amd64.deb\` |
           | Arch, Manjaro, EndeavourOS | \`PKGBUILD\` (lin2win-bin) | \`makepkg -si\` in its folder |
           | Any distro, no install | [\`Lin2Win-$V-x86_64.AppImage\`]($R/Lin2Win-$V-x86_64.AppImage) | \`chmod +x\`, then run it |
@@ -263,8 +263,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "Lin2Win $V" --notes-file notes.md
+            gh release edit "$TAG" --title "Phosphor Lin2Win $V" --notes-file notes.md
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --title "Lin2Win $V" --notes-file notes.md --verify-tag
+            gh release create "$TAG" dist/* --title "Phosphor Lin2Win $V" --notes-file notes.md --verify-tag
           fi

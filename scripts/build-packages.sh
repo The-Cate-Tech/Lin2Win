@@ -6,7 +6,7 @@
 #
 #   scripts/build-packages.sh dist/lin2win-VERSION-x86_64.tar.gz [OUTPUT_FOLDER]
 #
-# Writes lin2win-VERSION-1.x86_64.rpm, lin2win_VERSION_amd64.deb and PKGBUILD (version and
+# Writes phosphor-lin2win-VERSION-1.x86_64.rpm, lin2win_VERSION_amd64.deb and PKGBUILD (version and
 # checksum filled in). Needs rpmbuild (package rpm) and dpkg-deb.
 set -euo pipefail
 
@@ -35,7 +35,7 @@ rpmbuild -bb --quiet \
     --define "l2w_tree $WORK/tree/lin2win" \
     --define "l2w_data $SRC/data" \
     "$SRC/packaging/rpm/lin2win.spec"
-cp "$WORK/rpm/RPMS/x86_64/lin2win-$VERSION-1.x86_64.rpm" "$OUT/"
+cp "$WORK/rpm/RPMS/x86_64/phosphor-lin2win-$VERSION-1.x86_64.rpm" "$OUT/"
 
 say "deb"
 ROOT="$WORK/deb"
@@ -67,4 +67,4 @@ say "PKGBUILD (AUR: lin2win-bin)"
 sha="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
 sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$sha/" "$SRC/packaging/arch/PKGBUILD.in" > "$OUT/PKGBUILD"
 
-ls -la "$OUT"/lin2win-"$VERSION"-1.x86_64.rpm "$OUT"/lin2win_"$VERSION"_amd64.deb "$OUT/PKGBUILD"
+ls -la "$OUT"/phosphor-lin2win-"$VERSION"-1.x86_64.rpm "$OUT"/lin2win_"$VERSION"_amd64.deb "$OUT/PKGBUILD"

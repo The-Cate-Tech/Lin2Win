@@ -3,7 +3,7 @@
 <!-- Copyright (C) 2026 Dennis Godowsky -->
 <component type="desktop-application">
   <id>io.github.the_cate_tech.Lin2Win</id>
-  <name>Lin2Win</name>
+  <name>Phosphor Lin2Win</name>
   <summary>Create bootable install USBs</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
@@ -37,6 +37,11 @@
     <color type="primary" scheme_preference="dark">#24478f</color>
   </branding>
   <releases>
+    <release version="0.1.2" date="2026-12-23">
+      <description>
+        <p>Lin2Win is now called Phosphor Lin2Win, so searching for "phosphor" finds it next to the other Phosphor apps. The command is still lin2win. No change to how USBs are made.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-18">
       <description>
         <p>New RPM and Debian packages that bring everything Lin2Win needs, a one-line installer, and clearer messages when no password prompt can be shown. Not yet tested with a real USB drive: try it on one you can spare.</p>

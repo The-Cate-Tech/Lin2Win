@@ -10,7 +10,7 @@
 %global __os_install_post %{nil}
 %global _build_id_links none
 
-Name:           lin2win
+Name:           phosphor-lin2win
 Version:        %{l2w_version}
 Release:        1
 Summary:        Create bootable install USBs
@@ -18,6 +18,9 @@ License:        GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND PSF-2.0
 URL:            https://github.com/The-Cate-Tech/Lin2Win
 BuildArch:      x86_64
 AutoReqProv:    no
+# Called lin2win up to 0.1.1. Every Phosphor package starts with phosphor- so one search finds them all.
+Provides:       lin2win = %{version}-%{release}
+Obsoletes:      lin2win < 0.1.2
 Requires:       udisks2
 Requires:       libEGL.so.1()(64bit)
 Requires:       libGL.so.1()(64bit)
@@ -32,7 +35,7 @@ Recommends:     libxcb-cursor.so.0()(64bit)
 Recommends:     libwayland-client.so.0()(64bit)
 
 %description
-Lin2Win turns a Windows ISO from Microsoft into a bootable UEFI install USB on Linux, and writes
+Phosphor Lin2Win turns a Windows ISO from Microsoft into a bootable UEFI install USB on Linux, and writes
 Linux live ISOs too. Windows files are copied onto FAT32 unchanged; an install.wim over 4 GiB is
 split into .swm parts, the method Microsoft documents. Nothing is bypassed or added. Every USB is
 read back and checked. Only USB drives are offered, and Lin2Win never runs as root: udisks2 and

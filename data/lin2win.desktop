@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Lin2Win
+Name=Phosphor Lin2Win
 GenericName=USB Installer Maker
 Comment=Make Windows and Linux install USBs, without changing the image
 Exec=lin2win
 Icon=lin2win
 Terminal=false
 Categories=System;Utility;
-Keywords=windows;iso;usb;bootable;installer;flash;
+Keywords=windows;iso;usb;bootable;installer;flash;lin2win;phosphor;
 StartupWMClass=lin2win

@@ -37,8 +37,8 @@ if [ "$mode" = "uninstall" ]; then
     rm -f "$HOME/.local/bin/lin2win" "$APPS/lin2win.desktop" "$ICONS/lin2win.png"
     update-desktop-database "$APPS" >/dev/null 2>&1 || true
     say "Removed the home-folder install."
-    if command -v rpm >/dev/null && rpm -q lin2win >/dev/null 2>&1; then
-        echo "The system package is still installed. Remove it with your package manager (sudo dnf remove lin2win)."
+    if command -v rpm >/dev/null && rpm -q --whatprovides lin2win >/dev/null 2>&1; then
+        echo "The system package is still installed. Remove it with your package manager (sudo dnf remove phosphor-lin2win)."
     elif command -v dpkg >/dev/null && dpkg -s lin2win >/dev/null 2>&1; then
         echo "The system package is still installed. Remove it with:  sudo apt remove lin2win"
     fi
@@ -94,5 +94,5 @@ esac
 if ! command -v udisksctl >/dev/null && ! [ -e /usr/libexec/udisks2/udisksd ] && ! [ -e /usr/lib/udisks2/udisksd ]; then
     echo "Note: udisks2 doesn't seem to be installed, and Lin2Win needs it (sudo pacman -S udisks2 on Arch)."
 fi
-say "Lin2Win is installed. Open it from your app menu, or run:  lin2win"
+say "Phosphor Lin2Win is installed. Open it from your app menu, or run:  lin2win"
 echo "Try it without a USB stick first:  lin2win --test-mode"

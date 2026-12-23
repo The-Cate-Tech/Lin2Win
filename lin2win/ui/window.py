@@ -68,7 +68,7 @@ class MainWindow(QMainWindow):
         self.drive_error = ""
         self.job: Job | None = None
         self.rate = Rate()
-        self.setWindowTitle("Lin2Win")
+        self.setWindowTitle("Phosphor Lin2Win")
         icon = DATA_DIR / "lin2win.svg"
         if icon.exists():
             self.setWindowIcon(QIcon(str(icon)))
@@ -91,7 +91,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         head = QHBoxLayout()
-        title = QLabel("Lin2Win")
+        title = QLabel("Phosphor Lin2Win")
         title.setObjectName("title")
         sub = dim("Windows and Linux install USBs, made on Linux. Images are written unchanged.")
         col = QVBoxLayout()
@@ -199,7 +199,7 @@ class MainWindow(QMainWindow):
 
         lay.addStretch(1)
         row = QHBoxLayout()
-        row.addWidget(dim(f"Lin2Win {__version__} · Cate-Tech · GPL-3.0-or-later · "
+        row.addWidget(dim(f"Phosphor Lin2Win {__version__} · Cate-Tech · GPL-3.0-or-later · "
                           f"{'test backend' if self.test_mode else 'udisks2'}"), 1)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(self.cancel_job)
@@ -274,7 +274,7 @@ class MainWindow(QMainWindow):
             text = Path(path).read_text(errors="replace")
             h = checksum.expected_for(text, self.image.path if self.image else "")
         except (OSError, Lin2WinError) as e:
-            QMessageBox.warning(self, "Lin2Win", str(e))
+            QMessageBox.warning(self, "Phosphor Lin2Win", str(e))
             return
         self.sum_edit.setText(h)
 
@@ -473,12 +473,12 @@ class MainWindow(QMainWindow):
         self._end()
         text = "\n".join(res.lines + ([""] + res.notes if res.notes else []))
         self.set_hint("Finished. " + res.lines[-1], "ok")
-        QMessageBox.information(self, "Lin2Win: done", text)
+        QMessageBox.information(self, "Phosphor Lin2Win: done", text)
 
     def _failed(self, msg: str) -> None:
         self._end()
         self.set_hint(msg, "warn")
-        QMessageBox.warning(self, "Lin2Win: stopped", msg)
+        QMessageBox.warning(self, "Phosphor Lin2Win: stopped", msg)
 
     def _cancelled(self) -> None:
         self._end()
@@ -497,7 +497,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev) -> None:
         if self.job is not None:
-            QMessageBox.information(self, "Lin2Win", "A drive is being written. Cancel it first, "
+            QMessageBox.information(self, "Phosphor Lin2Win", "A drive is being written. Cancel it first, "
                                     "or wait for it to finish.")
             ev.ignore()
             return

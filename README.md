@@ -1,4 +1,4 @@
-# Lin2Win
+# Phosphor Lin2Win
 
 Make Windows install USBs on Linux, with a window that works. By [Cate-Tech](https://github.com/The-Cate-Tech).
 Linux live USBs too.
@@ -94,8 +94,8 @@ repository, and they all behave the same.
 
 | Your system | Download | Install |
 |---|---|---|
-| Rocky, RHEL, Alma, Fedora | `lin2win-VERSION-1.x86_64.rpm` | `sudo dnf install ./lin2win-*.rpm` |
-| openSUSE | the same .rpm | `sudo zypper install --allow-unsigned-rpm ./lin2win-*.rpm` |
+| Rocky, RHEL, Alma, Fedora | `phosphor-lin2win-VERSION-1.x86_64.rpm` | `sudo dnf install ./phosphor-lin2win-*.rpm` |
+| openSUSE | the same .rpm | `sudo zypper install --allow-unsigned-rpm ./phosphor-lin2win-*.rpm` |
 | Debian, Ubuntu, Mint, Pop!_OS | `lin2win_VERSION_amd64.deb` | `sudo apt install ./lin2win_*.deb` |
 | Arch, Manjaro, EndeavourOS | `PKGBUILD` (lin2win-bin) | `makepkg -si` in the folder you saved it to |
 | Any distro, nothing installed | `Lin2Win-VERSION-x86_64.AppImage` | `chmod +x` it and run it |
@@ -125,7 +125,7 @@ https://dl.flathub.org/repo/flathub.flatpakrepo` if your system doesn't have it)
 read your home folder (to open ISOs), use the folders where USB drives are mounted, and talk to
 udisks2. Nothing else.
 
-Remove it the same way it came: `sudo dnf remove lin2win`, `sudo apt remove lin2win`,
+Remove it the same way it came: `sudo dnf remove phosphor-lin2win`, `sudo apt remove lin2win`,
 `sudo pacman -R lin2win-bin`, `flatpak uninstall io.github.the_cate_tech.Lin2Win`, or
 `install.sh --uninstall`.
 
