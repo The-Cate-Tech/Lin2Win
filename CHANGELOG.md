@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The .rpm now carries Lin2Win's store listing, so GNOME Software and KDE Discover show its
+  description, pictures and release notes.
+- Shorter summary, brand colours, a new picture and release notes in the listing.
+
 ## 0.1.1 (2026-12-18)
 
 Easier to install on every distro, and a tighter release process. No change to how USBs are made.

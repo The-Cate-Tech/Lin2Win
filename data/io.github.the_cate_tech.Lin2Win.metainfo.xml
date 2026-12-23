@@ -4,7 +4,7 @@
 <component type="desktop-application">
   <id>io.github.the_cate_tech.Lin2Win</id>
   <name>Lin2Win</name>
-  <summary>Make Windows and Linux install USBs, without changing the image</summary>
+  <summary>Create bootable install USBs</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.the_cate_tech">
@@ -25,14 +25,27 @@
   <launchable type="desktop-id">io.github.the_cate_tech.Lin2Win.desktop</launchable>
   <url type="homepage">https://github.com/The-Cate-Tech/Lin2Win</url>
   <url type="bugtracker">https://github.com/The-Cate-Tech/Lin2Win/issues</url>
+  <content_rating type="oars-1.1"/>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/The-Cate-Tech/Lin2Win/main/docs/images/window.png</image>
+      <caption>Choose an image, choose a USB drive, and write it</caption>
+      <image type="source" width="816" height="776">https://raw.githubusercontent.com/The-Cate-Tech/Lin2Win/main/docs/images/window.png</image>
     </screenshot>
   </screenshots>
-  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#a9c5ff</color>
+    <color type="primary" scheme_preference="dark">#24478f</color>
+  </branding>
   <releases>
-    <release version="0.1.1" date="2026-12-18"/>
-    <release version="0.1.0" date="2026-12-17"/>
+    <release version="0.1.1" date="2026-12-18">
+      <description>
+        <p>New RPM and Debian packages that bring everything Lin2Win needs, a one-line installer, and clearer messages when no password prompt can be shown. Not yet tested with a real USB drive: try it on one you can spare.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-17">
+      <description>
+        <p>First version: Windows installer USBs from Microsoft images, Linux live USBs, and a check of every USB after writing.</p>
+      </description>
+    </release>
   </releases>
 </component>

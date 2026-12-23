@@ -13,7 +13,7 @@
 Name:           lin2win
 Version:        %{l2w_version}
 Release:        1
-Summary:        Make Windows and Linux install USBs, without changing the image
+Summary:        Create bootable install USBs
 License:        GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND PSF-2.0
 URL:            https://github.com/The-Cate-Tech/Lin2Win
 BuildArch:      x86_64
@@ -42,15 +42,22 @@ polkit do the privileged steps.
 mkdir -p %{buildroot}/opt/lin2win %{buildroot}%{_bindir} %{buildroot}%{_datadir}/applications \
          %{buildroot}%{_datadir}/icons/hicolor/scalable/apps \
          %{buildroot}%{_datadir}/icons/hicolor/256x256/apps \
+         %{buildroot}%{_datadir}/icons/hicolor/128x128/apps %{buildroot}%{_metainfodir} \
          %{buildroot}%{_datadir}/icons/hicolor/48x48/apps
 cp -a %{l2w_tree}/. %{buildroot}/opt/lin2win/
 ln -s /opt/lin2win/lin2win %{buildroot}%{_bindir}/lin2win
 sed 's|^Exec=.*|Exec=lin2win|' %{l2w_data}/lin2win.desktop > %{buildroot}%{_datadir}/applications/lin2win.desktop
 install -m 644 %{l2w_data}/lin2win.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/lin2win.svg
 install -m 644 %{l2w_data}/lin2win-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/lin2win.png
+install -m 644 %{l2w_data}/lin2win-128.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/lin2win.png
 install -m 644 %{l2w_data}/lin2win-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/lin2win.png
 
+# What GNOME Software and KDE Discover show. The RPM's desktop file is called lin2win.desktop.
+sed 's|io.github.the_cate_tech.Lin2Win.desktop|lin2win.desktop|' %{l2w_data}/io.github.the_cate_tech.Lin2Win.metainfo.xml > %{buildroot}%{_metainfodir}/io.github.the_cate_tech.Lin2Win.metainfo.xml
+
 %files
+%{_metainfodir}/io.github.the_cate_tech.Lin2Win.metainfo.xml
+%{_datadir}/icons/hicolor/128x128/apps/lin2win.png
 /opt/lin2win
 %{_bindir}/lin2win
 %{_datadir}/applications/lin2win.desktop
