@@ -72,6 +72,11 @@ def _friendly(err) -> Lin2WinError:
     if "NotAuthorized" in name:
         return Lin2WinError("Permission was refused: the password was wrong, or this account "
                             "isn't allowed to manage drives. Nothing was changed by that step.")
+    if "loop-control" in detail.lower() or "error creating loop device" in detail.lower():
+        return Lin2WinError(
+            "This system can't open ISO files right now: the kernel's loop module won't load. "
+            "That usually means the kernel was updated and the PC hasn't been restarted since. "
+            f"Restart it and try again. ({detail})")
     if "unknown filesystem type" in detail.lower() and "udf" in detail.lower():
         return Lin2WinError(
             "This system can't open UDF, the format Windows ISOs use: the kernel's udf module is "
@@ -185,13 +190,13 @@ class UDisksBackend(Backend):
                     raise
                 time.sleep(wait)
 
-    def _unmount(self, conn, path: str) -> None:
+    def _unmount(self, conn, path: str, tries: int = 8) -> None:
         """Unmount every place this block device is mounted; fine if it isn't."""
         for _ in range(16):
             if not _prop(self._objects(conn).get(path, {}), I_FS, "MountPoints", []):
                 return
             self._retry_busy(lambda: self._call(conn, path, I_FS, "Unmount", "a{sv}",
-                                                (self._opts(),), timeout=LONG))
+                                                (self._opts(),), timeout=LONG), tries)
 
     def check_can_format(self) -> None:
         """udisks2 makes FAT32 with mkfs.vfat (dosfstools), which some distros leave out.
@@ -308,7 +313,7 @@ class UDisksBackend(Backend):
             raise Lin2WinError(f"{drive.name} has no media.")
         return whole, allb
 
-    def release(self, drive: Drive) -> None:
+    def release(self, drive: Drive, tries: int = 8) -> None:
         with self._conn() as conn:
             _, blocks = self._blocks_of(conn, drive)
             objs = self._objects(conn)
@@ -316,7 +321,7 @@ class UDisksBackend(Backend):
             blocks.sort(key=lambda p: I_PART in objs.get(p, {}))
             for b in blocks:
                 ifaces = objs.get(b, {})
-                self._unmount(conn, b)
+                self._unmount(conn, b, tries)
                 if I_SWAP in ifaces and _prop(ifaces, I_SWAP, "Active", False):
                     raise Lin2WinError(f"{drive.name} holds active swap; it can't be erased.")
                 if UD + ".Encrypted" in ifaces and _prop(ifaces, UD + ".Encrypted", "CleartextDevice", "/") != "/":
@@ -408,7 +413,7 @@ class UDisksBackend(Backend):
         # closed in between, the desktop could mount the new partitions and change them (mounting
         # FAT32 sets a "dirty" bit), and a good stick would fail its check.
         def attempt():
-            self.release(drive)
+            self.release(drive, tries=1)   # the retrying is done out here
             with self._conn() as conn:
                 whole, _ = self._blocks_of(conn, drive)
                 return self._call(conn, whole, I_BLOCK, "OpenDevice", "sa{sv}",
@@ -418,7 +423,7 @@ class UDisksBackend(Backend):
 
     def power_off(self, drive: Drive) -> None:
         def attempt():
-            self.release(drive)
+            self.release(drive, tries=1)   # the retrying is done out here
             with self._conn() as conn:
                 self._call(conn, drive.key, I_DRIVE, "PowerOff", "a{sv}", (self._opts(),), timeout=LONG)
         self._retry_busy(attempt)

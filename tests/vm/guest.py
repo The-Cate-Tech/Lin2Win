@@ -165,8 +165,10 @@ def _():
     assert w.write_btn.isEnabled(), w.hint_text.text()
     before = sectors_read(s.device)
     w.start_write()
+    froze = wait(lambda: w.job is None or "Split" in w.stage_lbl.text(), 300)
     awake = subprocess.run(["systemd-inhibit", "--list", "--no-pager"], capture_output=True, text=True).stdout
-    froze = wait(lambda: w.job is None, 1500)
+    assert "Lin2Win" in awake, "nothing stops the PC from suspending mid-write: " + awake
+    froze = wait(lambda: w.job is None, 1500, [froze])
     got = sectors_read(s.device) - before
     text = "\n".join(said)
     print("       " + text.replace("\n", "\n       "))
@@ -178,7 +180,7 @@ def _():
         time.sleep(0.01)
     assert w.hint_text.text().startswith("Finished"), w.hint_text.text()
     w.close()
-    return f"{got} bytes really read back; longest window freeze {froze:.2f}s; sleep blocked: {'Lin2Win' in awake}"
+    return f"{got} bytes really read back; longest window freeze {froze:.2f}s"
 
 
 @test("the finished Windows stick holds the ISO's files, FAT32 on GPT")
@@ -205,7 +207,7 @@ def _():
 
 @test("a stick mounted and in use is explained, not erased")
 def _():
-    s = stick()
+    s, t = stick(), time.time()
     with b._conn() as conn:
         part = next(p for p, i in b._objects(conn).items() if udisks.I_FS in i
                     and udisks._prop(i, udisks.I_BLOCK, "Drive") == s.key
@@ -217,8 +219,19 @@ def _():
             raise AssertionError("written over a stick in use")
         except Lin2WinError as e:
             assert "busy" in str(e), e
+    assert time.time() - t < 15, f"took {time.time() - t:.0f}s to say so"
     b.release(s)
     assert "WINDOWS" in " ".join(stick().partitions)
+
+
+@test("powering the stick off makes it safe to unplug")
+def _():
+    b.power_off(stick())
+    for _ in range(20):
+        if not any("L2WSTICK" in d.serial for d in b.drives()):
+            return
+        time.sleep(0.5)
+    raise AssertionError("still there")
 
 
 print(f"{fails} failed", flush=True)

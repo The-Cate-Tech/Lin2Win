@@ -61,11 +61,14 @@ case "$kind" in
     rpm) put "$dist/phosphor-lin2win-$v-1.x86_64.rpm" tech@127.0.0.1:l2w.rpm
          vm 'sudo dnf install -y -q ./l2w.rpm' ;;
     deb) put "$dist/lin2win_${v}_amd64.deb" tech@127.0.0.1:l2w.deb
-         vm 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./l2w.deb >/dev/null' ;;
+         vm 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./l2w.deb kbd >/dev/null' ;;
     flatpak) put "$dist"/Lin2Win-*.flatpak tech@127.0.0.1:l2w.flatpak
          vm 'sudo dnf install -y -q flatpak udisks2 dosfstools && flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && flatpak install --user -y --noninteractive ./l2w.flatpak | tail -2' ;;
     arch) put "$dist/lin2win-$v-x86_64.tar.gz" "$dist/PKGBUILD" tech@127.0.0.1:
-          vm 'sudo pacman -Syu --noconfirm --needed -q base-devel >/dev/null 2>&1; makepkg -si --noconfirm 2>&1 | tail -3' ;;
+          vm 'sudo pacman -Syu --noconfirm --needed -q base-devel >/dev/null 2>&1; makepkg -si --noconfirm 2>&1 | tail -3'
+          # A new kernel came with that; until a restart its modules can't load.
+          vm 'sudo reboot' || true
+          sleep 15; for _ in $(seq 1 60); do vm true 2>/dev/null && break; sleep 3; done ;;
 esac
 put "$here/guest.py" tech@127.0.0.1:
 vm 'rpm -q udisks2 2>/dev/null || dpkg -s udisks2 2>/dev/null | grep ^Version || pacman -Q udisks2'
@@ -90,7 +93,7 @@ StandardOutput=append:/tmp/guest.log
 StandardError=append:/tmp/guest.log
 WorkingDirectory=/home/tech
 TimeoutStartSec=infinity
-Environment=QT_QPA_PLATFORM=offscreen
+Environment=QT_QPA_PLATFORM=offscreen XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user
 ExecStart=/bin/sh /home/tech/seat.sh
 UNIT
 put "$w/seat.service" tech@127.0.0.1:l2w-seat.service

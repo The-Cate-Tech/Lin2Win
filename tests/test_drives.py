@@ -71,3 +71,14 @@ def test_a_disc_drive_is_never_a_target():
 
 def test_an_image_that_just_fits_is_allowed():
     assert judge(Drive("k", "/dev/sdb", "S", size=8 * 10**9, bus="usb"), 8 * 10**9).offered
+
+
+def test_a_missing_loop_module_says_restart():
+    class E(Exception):
+        name, data = "org.freedesktop.UDisks2.Error.Failed", ("Error creating loop device: Failed to open the loop-control device: No such device",)
+    assert "Restart" in str(udisks._friendly(E()))
+
+
+def test_formatting_never_asks_for_system_admin_rights():
+    from pathlib import Path
+    assert "tear_down=" not in Path(udisks.__file__).read_text()
