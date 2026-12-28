@@ -40,7 +40,10 @@ def in_flatpak() -> bool:
 
 
 def _is_busy(err: Exception) -> bool:
-    return "busy" in str(err).lower()
+    """Worth another try: in use for a moment, or udisks2 lost a race with the kernel's news of
+    its own change ("Timed out waiting for object", seen on Arch)."""
+    text = str(err).lower()
+    return "busy" in text or "timed out waiting for object" in text
 
 
 def _s(value) -> str:
@@ -356,8 +359,8 @@ class UDisksBackend(Backend):
             whole, _ = self._blocks_of(conn, drive)
             # No "tear-down" option: release() has unmounted and locked everything, and asking for
             # it makes udisks2 demand system administrator rights for every stick.
-            self._call(conn, whole, I_BLOCK, "Format", "sa{sv}",
-                       ("gpt", self._opts()), timeout=LONG)
+            self._retry_busy(lambda: self._call(conn, whole, I_BLOCK, "Format", "sa{sv}",
+                                                ("gpt", self._opts()), timeout=LONG), tries=4)
             self._wait_iface(conn, whole, I_TABLE)
             (part,) = self._call(
                 conn, whole, I_TABLE, "CreatePartitionAndFormat", "ttssa{sv}sa{sv}",

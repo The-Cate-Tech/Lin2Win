@@ -203,5 +203,30 @@ texts and on the icon. The .rpm is `phosphor-lin2win` and provides and obsoletes
 update replaces it. Unchanged: the command `lin2win`, the app ID, /opt/lin2win, the .deb and AUR
 package names, and the versionless download `lin2win-x86_64.rpm`, which `install.sh` and old links use.
 
-(D17 and D18 belong to the open pull request "tested on real machines, safer drive picking". It was numbered
-0.1.2 too; it becomes 0.1.3 when it is merged.)
+## D17. When in doubt about the drive, choose nothing
+
+DECIDED (0.1.3). A drive is selected for you only when it is the only one offered, has just
+appeared, and is 300 GB or smaller. If the chosen drive goes away, nothing takes its place. Drives
+over 300 GB are still offered (people do use USB SSDs) with a warning in the window and in the
+confirm dialog. Optical drives are never offered: udisks calls them removable, so before this one
+with a disc in it passed D5's test. Reason: the confirm dialog is a last line of defence, and
+people click through those.
+
+## D18. The real drive code is tested in virtual machines
+
+DECIDED (0.1.3). `tests/vm/run.sh` boots a distro's own cloud image under QEMU, installs the
+package, and runs `guest.py` in a login session on the seat, as polkit sees a person at the PC.
+QEMU emulates the USB sticks, so udisks2, polkit, SELinux, the kernel and mkfs.vfat are the real
+ones. It checks which drives are offered, writes a raw image and a Windows-shaped one with an
+`install.wim` over 4 GiB, cancels both part way, counts the bytes really read from the stick while
+verifying, writes over a stick in use (refused), and powers it off. Then a second VM boots by UEFI
+from the stick's contents. A release needs all of them to pass.
+
+The ISOs are made by `tests/vm/images.sh` and hold nothing of Microsoft's: GRUB stands in for the
+Windows boot file. CentOS Stream 10 stands in for RHEL 10, whose images need a subscription. Not
+covered: real sticks and their controllers, Secure Boot, and Windows Setup itself.
+
+What the first run changed in the code: no `tear-down` option when formatting (it makes udisks2 ask
+for `modify-system-configuration`, which is never remembered); one exclusive `OpenDevice("rw")`
+handle for writing and reading back, instead of `OpenForRestore` then `OpenForBackup`; and a second
+try when udisks2 times out waiting for its own change.

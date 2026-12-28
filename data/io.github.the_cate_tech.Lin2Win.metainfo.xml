@@ -37,6 +37,11 @@
     <color type="primary" scheme_preference="dark">#24478f</color>
   </branding>
   <releases>
+    <release version="0.1.3" date="2026-12-27">
+      <description>
+        <p>Tested on Rocky Linux 10, CentOS Stream 10, Debian 13 and Arch with an emulated USB stick, which then boots. Safer drive picking: disc drives are never offered, and unplugging your stick never selects another drive. Fewer password prompts, clearer messages, and results that stay on screen.</p>
+      </description>
+    </release>
     <release version="0.1.2" date="2026-12-23">
       <description>
         <p>Lin2Win is now called Phosphor Lin2Win, so searching for "phosphor" finds it next to the other Phosphor apps. The command is still lin2win. No change to how USBs are made.</p>
