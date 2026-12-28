@@ -58,7 +58,7 @@ v="$(basename "$dist"/lin2win-*-x86_64.tar.gz -x86_64.tar.gz)"
 v="${v#lin2win-}"
 py=/opt/lin2win/usr/python/bin/python3
 case "$kind" in
-    rpm) put "$dist/lin2win-$v-1.x86_64.rpm" tech@127.0.0.1:l2w.rpm
+    rpm) put "$dist/phosphor-lin2win-$v-1.x86_64.rpm" tech@127.0.0.1:l2w.rpm
          vm 'sudo dnf install -y -q ./l2w.rpm' ;;
     deb) put "$dist/lin2win_${v}_amd64.deb" tech@127.0.0.1:l2w.deb
          vm 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./l2w.deb >/dev/null' ;;
@@ -69,8 +69,8 @@ case "$kind" in
 esac
 put "$here/guest.py" tech@127.0.0.1:
 vm 'rpm -q udisks2 2>/dev/null || dpkg -s udisks2 2>/dev/null | grep ^Version || pacman -Q udisks2'
-# A raw write needs a password on a desktop (polkit: open-device). Nobody can type one here, so
-# this VM answers yes to that one question; everything else runs under the distro's own policy.
+# Raw writes, and opening an ISO from udisks2 2.12 on, need a password on a desktop. Nobody can
+# type one here, so this VM answers yes to those two questions, and only those; everything else runs under the distro's own policy.
 # First, without it, the message has to be a clear one.
 vm 'mkdir -p img && sudo sh -c "ln -sf /dev/vdb /tmp/w; ln -sf /dev/vdc /tmp/l" && sudo cat /dev/vdb > img/windows.iso && sudo cat /dev/vdc > img/linux.iso && ls -la img'
 
@@ -96,12 +96,14 @@ UNIT
 put "$w/seat.service" tech@127.0.0.1:l2w-seat.service
 vm 'sudo install -m644 l2w-seat.service /etc/systemd/system/ && { sudo restorecon /etc/systemd/system/l2w-seat.service 2>/dev/null || true; } && sudo systemctl daemon-reload'
 seat() {  # seat COMMAND: run it in that session and show what it said
-    printf '%s\n' 'loginctl show-session "$XDG_SESSION_ID" -p Active -p Seat' "$1" > "$w/seat.sh"
+    # shellcheck disable=SC2016  # expanded in the VM
+    printf '%s\n' 'for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(loginctl show-session "$XDG_SESSION_ID" -p Active --value)" = yes ] && break; sleep 0.5; done' \
+        'loginctl show-session "$XDG_SESSION_ID" -p Active -p Seat' "$1" > "$w/seat.sh"
     put "$w/seat.sh" tech@127.0.0.1:
-    vm 'sudo rm -f /tmp/guest.log; sudo chvt 7 2>/dev/null; sudo systemctl start l2w-seat; r=$?; sudo cat /tmp/guest.log; exit $r'
+    vm 'sudo rm -f /tmp/guest.log; sudo chvt 7 2>/dev/null; sudo systemctl start l2w-seat 2>/dev/null; r=$?; sudo cat /tmp/guest.log; exit $r'
 }
 cli="/usr/bin/lin2win"
-[ "$kind" = flatpak ] && cli="flatpak run io.github.the_cate_tech.Lin2Win"
+[ "$kind" = flatpak ] && cli="setpriv --inh-caps=-all --ambient-caps=-all flatpak run io.github.the_cate_tech.Lin2Win"
 dev='"/dev/$(lsblk -dno NAME,SERIAL | awk "/L2WSTICK/ {print \$1}")"'
 echo "== a raw write with nobody to ask for a password"
 if seat "$cli write /home/tech/img/linux.iso --drive $dev --yes-erase-this-drive"; then
@@ -111,7 +113,7 @@ else
     echo "PASS  refused with a clear message"
 fi
 vm "sudo tee /etc/polkit-1/rules.d/10-l2w.rules >/dev/null" <<'RULE'
-polkit.addRule(function(a, s) { if (a.id == "org.freedesktop.udisks2.open-device" && s.user == "tech" && s.active) return polkit.Result.YES; });
+polkit.addRule(function(a, s) { if ((a.id == "org.freedesktop.udisks2.open-device" || a.id == "org.freedesktop.udisks2.loop-setup") && s.user == "tech" && s.active) return polkit.Result.YES; });
 RULE
 vm 'sudo systemctl restart polkit; sleep 2'
 echo "== guest.py"

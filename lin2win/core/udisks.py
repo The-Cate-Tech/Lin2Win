@@ -349,8 +349,10 @@ class UDisksBackend(Backend):
         self.release(drive)
         with self._conn() as conn:
             whole, _ = self._blocks_of(conn, drive)
+            # No "tear-down" option: release() has unmounted and locked everything, and asking for
+            # it makes udisks2 demand system administrator rights for every stick.
             self._call(conn, whole, I_BLOCK, "Format", "sa{sv}",
-                       ("gpt", self._opts(tear_down=True)), timeout=LONG)
+                       ("gpt", self._opts()), timeout=LONG)
             self._wait_iface(conn, whole, I_TABLE)
             (part,) = self._call(
                 conn, whole, I_TABLE, "CreatePartitionAndFormat", "ttssa{sv}sa{sv}",

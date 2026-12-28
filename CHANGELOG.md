@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 (2026-12-23)
+
+- The app is called **Phosphor Lin2Win** now, in the app menu, the software store and its own
+  window. Searching for "phosphor" finds it next to the other Phosphor apps.
+- The .rpm is called `phosphor-lin2win`. It replaces `lin2win` when you update. The command is
+  still `lin2win`, and the .deb keeps its name.
+- The .rpm now carries Lin2Win's store listing, so GNOME Software and KDE Discover show its
+  description, pictures and release notes.
+- Shorter summary, brand colours, a new picture and release notes in the listing.
+
 ## 0.1.1 (2026-12-18)
 
 Easier to install on every distro, and a tighter release process. No change to how USBs are made.

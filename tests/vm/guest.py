@@ -207,8 +207,9 @@ def _():
 def _():
     s = stick()
     with b._conn() as conn:
-        part = next(p for p, i in b._objects(conn).items() if udisks.I_PART in i
-                    and udisks._prop(i, udisks.I_BLOCK, "Drive") == s.key)
+        part = next(p for p, i in b._objects(conn).items() if udisks.I_FS in i
+                    and udisks._prop(i, udisks.I_BLOCK, "Drive") == s.key
+                    and udisks._prop(i, udisks.I_BLOCK, "IdType") == "vfat")
         root = b._mount(conn, part)
     with open(Path(root) / "setup.exe", "rb"):
         try:

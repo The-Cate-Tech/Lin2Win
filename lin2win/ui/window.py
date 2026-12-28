@@ -74,7 +74,7 @@ class MainWindow(QMainWindow):
         self.notice: tuple[str, str] | None = None   # a result that stays until you do something
         self._seen: set[str] = set()         # drives offered at the last look
         self.rate = Rate()
-        self.setWindowTitle("Lin2Win")
+        self.setWindowTitle("Phosphor Lin2Win")
         icon = DATA_DIR / "lin2win.svg"
         if icon.exists():
             self.setWindowIcon(QIcon(str(icon)))
@@ -99,7 +99,7 @@ class MainWindow(QMainWindow):
         lay = outer
 
         head = QHBoxLayout()
-        title = QLabel("Lin2Win")
+        title = QLabel("Phosphor Lin2Win")
         title.setObjectName("title")
         sub = dim("Windows and Linux install USBs, made on Linux. Images are written unchanged.")
         col = QVBoxLayout()
@@ -225,7 +225,7 @@ class MainWindow(QMainWindow):
             lay.addWidget(w)
 
         row = QHBoxLayout()
-        self.byline = dim(f"Lin2Win {__version__}  ·  {BYLINE}")
+        self.byline = dim(f"Phosphor Lin2Win {__version__}  ·  {BYLINE}")
         self.byline.setStyleSheet("font-size: 11px;")
         self.byline.setToolTip("GPL-3.0-or-later. github.com/The-Cate-Tech/Lin2Win")
         row.addWidget(self.byline, 1)
@@ -300,7 +300,7 @@ class MainWindow(QMainWindow):
             text = Path(path).read_text(errors="replace")
             h = checksum.expected_for(text, self.image.path if self.image else "")
         except (OSError, Lin2WinError) as e:
-            QMessageBox.warning(self, "Lin2Win", str(e))
+            QMessageBox.warning(self, "Phosphor Lin2Win", str(e))
             return
         self.sum_edit.setText(h)
 
@@ -455,7 +455,8 @@ class MainWindow(QMainWindow):
             return False, img.reason, "warn"
         if img.kind == iso.WINDOWS:
             if self.planning or tree is None:
-                return False, "Opening the ISO to check its files (read-only)…", ""
+                return False, ("Opening the ISO to check its files (read-only)… Newer systems ask for "
+                               "your password here."), ""
             if tree.problems:
                 return False, "\n".join(tree.problems), "warn"
             if tree.needs_split and self.wimlib is None:
@@ -540,12 +541,12 @@ class MainWindow(QMainWindow):
         self._end()
         text = "\n".join(res.lines + ([""] + res.notes if res.notes else []))
         self._say("Finished. " + res.lines[-1], "ok")
-        QMessageBox.information(self, "Lin2Win: done", text)
+        QMessageBox.information(self, "Phosphor Lin2Win: done", text)
 
     def _failed(self, msg: str) -> None:
         self._end()
         self._say(msg, "warn")
-        QMessageBox.warning(self, "Lin2Win: stopped", msg)
+        QMessageBox.warning(self, "Phosphor Lin2Win: stopped", msg)
 
     def _cancelled(self) -> None:
         self._end()
@@ -568,7 +569,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev) -> None:
         if self.job is not None:
-            QMessageBox.information(self, "Lin2Win", "A drive is being written. Cancel it first, "
+            QMessageBox.information(self, "Phosphor Lin2Win", "A drive is being written. Cancel it first, "
                                     "or wait for it to finish.")
             ev.ignore()
             return
