@@ -29,7 +29,7 @@ def test_every_distro_family_is_installed_and_used():
     images = {m["image"].split(":")[0] for m in jobs["distros"]["strategy"]["matrix"]["include"]}
     for want in ("rockylinux/rockylinux", "fedora", "opensuse/tumbleweed", "debian", "ubuntu", "archlinux"):
         assert want in images
-    assert set(jobs["publish"]["needs"]) == {"build", "flatpak", "distros"}
+    assert set(jobs["publish"]["needs"]) == {"build", "flatpak", "distros", "vm"}
     assert jobs["publish"]["if"] == "github.event_name != 'pull_request'"
 
 
@@ -56,3 +56,10 @@ def test_package_templates():
     assert "Depends: udisks2" in control and "@VERSION@" in control
     pkgbuild = (ROOT / "packaging/arch/PKGBUILD.in").read_text()
     assert "@VERSION@" in pkgbuild and "@SHA256@" in pkgbuild and "udisks2" in pkgbuild
+
+
+def test_vms_cover_the_main_targets_and_packages_bring_dosfstools():
+    vm = yaml.safe_load((WF / "release.yml").read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
+    assert {m["name"] for m in vm} >= {"rocky10", "centos-stream10", "debian13", "arch", "rocky10-flatpak"}
+    for f in ("rpm/lin2win.spec", "deb/control.in", "arch/PKGBUILD.in"):
+        assert "dosfstools" in (ROOT / "packaging" / f).read_text(), f

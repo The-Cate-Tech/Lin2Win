@@ -2,7 +2,7 @@ Package: lin2win
 Version: @VERSION@
 Architecture: amd64
 Maintainer: Dennis Godowsky <328848235+The-Cate-Tech@users.noreply.github.com>
-Depends: udisks2, libegl1, libgl1, libfontconfig1, libfreetype6, libglib2.0-0t64 | libglib2.0-0, libxkbcommon0, libdbus-1-3
+Depends: udisks2, dosfstools, libegl1, libgl1, libfontconfig1, libfreetype6, libglib2.0-0t64 | libglib2.0-0, libxkbcommon0, libdbus-1-3
 Recommends: libxkbcommon-x11-0, libxcb-cursor0, libwayland-client0, libwayland-cursor0, libx11-xcb1, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0
 Section: utils
 Priority: optional

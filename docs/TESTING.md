@@ -20,7 +20,7 @@ Ubuntu 22.04: the full test suite offscreen, plus `shellcheck` on
 and used there: version, bundled wimlib, sample Windows and Linux USBs on a
 pretend drive, and the window (decision D16).
 
-## The automated tests (43 at the time of writing)
+## The automated tests
 
 | File | What it checks |
 |---|---|
@@ -38,11 +38,23 @@ The scope tests (`test_scope.py`) hold the line the README draws: Lin2Win
 never alters a Windows image, only asks wimlib to split and verify, and
 mounts the ISO read-only.
 
+## In virtual machines (decision D18)
+
+`tests/vm/run.sh` does, on Rocky Linux 10, CentOS Stream 10, Debian 13 and Arch, and
+with the Flatpak on Rocky, what a person would: install, pick, write, cancel, pull off.
+The stick is emulated; udisks2, polkit, SELinux and the kernel are real. The result has
+to boot a UEFI PC. To run one yourself (about five minutes with KVM), build the
+downloads into `dist` first, then:
+
+```sh
+tests/vm/images.sh img /opt/lin2win/usr/bin/wimlib-imagex
+tests/vm/run.sh rocky10 https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2 rpm dist img
+```
+
 ## Not tested yet
 
-**No real USB stick has been written with 0.1.0.** The udisks2 backend follows
-udisks2's documented D-Bus API and its parsing is tested with recorded-style
-data. Until a real write is recorded here, try it on a stick you don't need.
+**No real USB stick with a real Windows ISO is recorded here yet.** Until one is, try
+it on a stick you don't need. Secure Boot and Windows Setup itself are also untested.
 
 ## By hand, before a release (on Petra)
 

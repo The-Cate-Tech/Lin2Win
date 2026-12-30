@@ -37,4 +37,4 @@ jobs:
           QT_QPA_PLATFORM=offscreen /tmp/t/bin/python -m pytest -q
 
       - name: Shell scripts
-        run: shellcheck -S warning scripts/*.sh
+        run: shellcheck -S warning scripts/*.sh tests/vm/*.sh

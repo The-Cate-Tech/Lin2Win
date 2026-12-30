@@ -61,7 +61,7 @@ This is the line, and the code is tested to stay on the right side of it (`tests
 - **Honest progress.** Each file is flushed as it's copied, and the final flush counts down
   what Linux still has to write, so the bar doesn't sit at 100% for five minutes.
 - **No root.** Formatting, raw writes and mounting go through udisks2 and polkit, the way GNOME
-  Disks does. Your system asks for your password; Lin2Win never runs as root.
+  Disks does. Your system may ask for your password; Lin2Win never runs as root.
 - **Looks like Phosphor.** The `modern` look by default, `crt` with `--look crt`.
 - **Command line** for scripts, with `--json`.
 - **Test mode.** `lin2win --test-mode` runs everything against files in a temporary folder,
@@ -109,8 +109,8 @@ Every build is installed and used on Rocky Linux 10, Fedora, openSUSE Tumbleweed
 
 - **64-bit Intel/AMD with glibc 2.34 or newer:** Rocky/RHEL 9+, Fedora 35+, Debian 12+,
   Ubuntu 22.04+, openSUSE Tumbleweed and Leap 16, Arch. (openSUSE Leap 15 is too old.)
-- **udisks2.** Every desktop install has it. The .rpm and .deb pull it in; on a minimal Arch,
-  `sudo pacman -S udisks2`.
+- **udisks2 and dosfstools.** Nearly every desktop install has them. The .rpm and .deb pull it in; on a minimal Arch,
+  `sudo pacman -S udisks2 dosfstools`.
 - **A polkit agent**, which shows the password prompt. GNOME, KDE Plasma, Cinnamon, XFCE and
   MATE start one by themselves. On a bare window manager (Hyprland, Sway, i3) start one, such as
   `hyprpolkitagent`, `polkit-gnome` or `lxqt-policykit`. Lin2Win tells you if none is running.
@@ -234,7 +234,7 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
 
 ## What is tested
 
-- 43 automated tests: image detection (Windows UDF, hybrid, GPT disk images, plain ISOs that
+- Automated tests: image detection (Windows UDF, hybrid, GPT disk images, plain ISOs that
   must be refused, a stray boot signature), WIM edition parsing, the FAT32 split rule, writing
   through the test backend (every file compared, split parts joined back and compared, a
   swapped drive left untouched, too-small and system drives refused, corrupted read-back caught
@@ -244,10 +244,11 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
   scope tests above.
 - Every release build is installed on seven distro setups and used there: version, bundled
   wimlib, sample Windows and Linux USBs on a pretend drive, and the window (D16).
-- **Not yet tested on real hardware.** The udisks2 backend is written against udisks2's
-  documented D-Bus API and its parsing is tested with recorded-style data, but no real USB has
-  been written with 0.1.0 yet. Try it on a stick you don't need first, and please report what
-  happens.
+- **In virtual machines** (Rocky Linux 10, CentOS Stream 10 as RHEL's stand-in, Debian 13, Arch,
+  and the Flatpak on Rocky): the real udisks2, polkit and SELinux write an emulated USB stick, it is
+  read back, and a UEFI PC boots from it (D18).
+- **Not yet recorded: a real stick with a real Windows ISO.** Try it on a stick you don't need
+  first, and please report what happens.
 
 ## Documentation
 

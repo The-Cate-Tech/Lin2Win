@@ -9,7 +9,7 @@ import traceback
 
 from PySide6.QtCore import QThread, Signal
 
-from ..core.util import Cancelled, Lin2WinError
+from ..core.util import Cancelled, Lin2WinError, explain_os_error
 
 
 class Job(QThread):
@@ -30,6 +30,8 @@ class Job(QThread):
             self.cancelled.emit()
         except Lin2WinError as e:
             self.failed.emit(str(e))
+        except OSError as e:
+            self.failed.emit(explain_os_error(e))
         except Exception as e:  # a bug: show it rather than vanish
             self.failed.emit(f"Unexpected error: {e}\n\n{traceback.format_exc(limit=6)}")
         else:

@@ -19,9 +19,12 @@ finish-args:
   - --device=dri
   # udisks2 does the formatting, mounting and raw writes, asking polkit (D3)
   - --system-talk-name=org.freedesktop.UDisks2
+  # to ask the PC not to suspend while a stick is being written
+  - --system-talk-name=org.freedesktop.login1
   # to open ISOs, and to read and write the USB where udisks2 mounts it
   - --filesystem=home:ro
   - --filesystem=/run/media
+  - --filesystem=/mnt:ro
   - --filesystem=/media
 modules:
   - name: wimlib

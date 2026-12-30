@@ -16,6 +16,9 @@ from pathlib import Path
 SYSTEM_MOUNTS = ("/", "/boot", "/boot/efi", "/efi", "/home", "/usr", "/var", "/opt", "/srv",
                  "/sysroot", "/run/host")
 
+# Above this, a USB drive is never picked by itself and the confirm dialog says so (D17).
+BIG = 300 * 1000**3
+
 
 @dataclass
 class Drive:
@@ -28,6 +31,7 @@ class Drive:
     bus: str = ""                 # usb, ata, nvme, ...
     removable: bool = False
     read_only: bool = False
+    optical: bool = False
     mounts: list[str] = field(default_factory=list)
     swap: bool = False
     partitions: list[str] = field(default_factory=list)   # labels or devices, for the confirm
@@ -42,6 +46,11 @@ class Drive:
     @property
     def offered(self) -> bool:
         return not self.hidden_reason
+
+    @property
+    def big(self) -> bool:
+        """Larger than an install stick is likely to be: probably somebody's backup drive."""
+        return self.size > BIG
 
     def identity(self) -> tuple:
         """What must not change between confirming and writing."""
@@ -60,13 +69,15 @@ def judge(drive: Drive, image_size: int = 0) -> Drive:
     if system or drive.swap:
         drive.hidden_reason = "part of the running system (" + (
             ", ".join(system) if system else "swap") + ")"
+    elif drive.optical:
+        drive.hidden_reason = "CD, DVD or Blu-ray drive"
     elif drive.bus != "usb" and not drive.removable:
         drive.hidden_reason = f"internal disk ({drive.bus or 'not USB'})"
     elif drive.read_only:
         drive.hidden_reason = "read-only"
     elif drive.size <= 0:
         drive.hidden_reason = "no media (an empty card slot?)"
-    elif image_size and drive.size < image_size + 64 * 1024 * 1024:
+    elif image_size and drive.size < image_size:
         drive.hidden_reason = "too small for this image"
     else:
         drive.hidden_reason = ""
