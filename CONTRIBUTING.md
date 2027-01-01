@@ -70,5 +70,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 ## AI-assisted work
 
 This project is written with an AI programming assistant, and says so. If you use one, say so
-in the commit with a `Co-Authored-By:` line, and make sure you understand and have tested what
+in the commit with an `Assisted-by:` line, and make sure you understand and have tested what
 you send. You answer for it, not the tool.
+
+AI-assisted work is welcome when it says so: see [AI-POLICY.md](AI-POLICY.md).

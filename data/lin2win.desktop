@@ -6,6 +6,6 @@ Comment=Make Windows and Linux install USBs, without changing the image
 Exec=lin2win
 Icon=lin2win
 Terminal=false
-Categories=System;Utility;
+Categories=Utility;
 Keywords=windows;iso;usb;bootable;installer;flash;lin2win;phosphor;
 StartupWMClass=lin2win

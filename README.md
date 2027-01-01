@@ -259,6 +259,10 @@ flushed, and read back with the cache dropped. Its SHA-256 must match what was w
 - [THIRD-PARTY.md](THIRD-PARTY.md), [TRADEMARKS.md](TRADEMARKS.md), [CONTRIBUTING.md](CONTRIBUTING.md),
   [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
 
+## AI assistance
+
+Written with AI assistance (Claude, by Anthropic). Dennis Godowsky decides what it does and answers for it. Details: [AI-POLICY.md](AI-POLICY.md).
+
 ## Licence
 
 GPL-3.0-or-later. Copyright (C) 2026 Dennis Godowsky. The names "Lin2Win" and "Cate-Tech" and
